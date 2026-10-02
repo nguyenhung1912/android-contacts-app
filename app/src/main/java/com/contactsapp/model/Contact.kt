@@ -1,4 +1,4 @@
-package com.example.contacts_app
+package com.contactsapp.model
 
 data class Contact(
     val id: Int,
