@@ -1,42 +1,40 @@
 package com.contactsapp.model
 
-data class Contact(
-    val id: Int,
-    val name: String,
-    val phoneNumber: String
+data class PhoneNumberItem(
+    val id: Long = 0,
+    val number: String,
+    val label: String = "Di động",
+    val isPrimary: Boolean = false
 )
 
-fun getSampleContacts(): List<Contact> {
-    return listOf(
-        Contact(
-            id = 1,
-            name = "Nguyễn Văn An",
-            phoneNumber = "0901234567"
-        ),
-        Contact(
-            id = 2,
-            name = "Trần Thị Bích",
-            phoneNumber = "0912345678"
-        ),
-        Contact(
-            id = 3,
-            name = "Lê Hoàng Nam",
-            phoneNumber = "0987654321"
-        ),
-        Contact(
-            id = 4,
-            name = "Phạm Minh Đức",
-            phoneNumber = "0978112233"
-        ),
-        Contact(
-            id = 5,
-            name = "Hoàng Thu Thảo",
-            phoneNumber = "0934567890"
-        ),
-        Contact(
-            id = 6,
-            name = "Đỗ Quang Hùng",
-            phoneNumber = "0945678901"
-        )
+data class Contact(
+    val id: Long = 0,
+    val name: String,
+    val email: String? = null,
+    val avatarColor: Long = 0xFF2563EB,
+    val phoneNumbers: List<PhoneNumberItem> = emptyList()
+) {
+    constructor(
+        id: Long = 0,
+        name: String,
+        phoneNumber: String,
+        email: String? = null,
+        avatarColor: Long = 0xFF2563EB
+    ) : this(
+        id = id,
+        name = name,
+        email = email,
+        avatarColor = avatarColor,
+        phoneNumbers = if (phoneNumber.isNotBlank()) listOf(
+            PhoneNumberItem(number = phoneNumber, label = "Di động", isPrimary = true)
+        ) else emptyList()
     )
+
+    /**
+     * Thuộc tính tiện ích tương thích ngược và hiển thị số điện thoại chính.
+     */
+    val phoneNumber: String
+        get() = phoneNumbers.firstOrNull { it.isPrimary }?.number
+            ?: phoneNumbers.firstOrNull()?.number
+            ?: ""
 }

@@ -1,5 +1,6 @@
 package com.contactsapp.view.screens
 
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -37,7 +38,9 @@ fun ContactListScreen(
     onContactClick: (Contact) -> Unit,
     onAddClick: () -> Unit,
     onEditClick: (Contact) -> Unit,
-    onDeleteClick: (Contact) -> Unit
+    onDeleteClick: (Contact) -> Unit = { contact ->
+        viewModel.deleteContact(contact)
+    }
 ) {
     val context = LocalContext.current
     val searchQuery by viewModel.searchQuery.collectAsState()
@@ -165,6 +168,7 @@ fun ContactListScreen(
                 contactToDelete = null
                 if (contact != null) {
                     onDeleteClick(contact)
+                    Toast.makeText(context, "Đã xóa ${contact.name}", Toast.LENGTH_SHORT).show()
                 }
             },
             dismissText = "Hủy",

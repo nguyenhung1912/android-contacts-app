@@ -68,11 +68,29 @@ fun ContactItem(
                     color = TextPrimary
                 )
                 Spacer(modifier = Modifier.height(3.dp))
-                Text(
-                    text = contact.phoneNumber,
-                    fontSize = 13.5.sp,
-                    color = TextSecondary
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = contact.phoneNumber.ifEmpty { "Chưa có số" },
+                        fontSize = 13.5.sp,
+                        color = TextSecondary
+                    )
+                    if (contact.phoneNumbers.size > 1) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(PrimaryBlueLight)
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = "+${contact.phoneNumbers.size - 1}",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = PrimaryBlue
+                            )
+                        }
+                    }
+                }
             }
 
             Box(

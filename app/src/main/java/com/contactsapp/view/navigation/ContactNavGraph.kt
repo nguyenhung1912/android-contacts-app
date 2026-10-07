@@ -8,46 +8,52 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import androidx.navigation.toRoute
+import com.contactsapp.ContactsApplication
 import com.contactsapp.ui.theme.AppBgGradient
-import com.contactsapp.view.screens.ContactDetailScreen
-import com.contactsapp.view.screens.ContactFormScreen
-import com.contactsapp.view.screens.ContactListScreen
+import com.contactsapp.viewmodel.ContactUiEvent
 import com.contactsapp.viewmodel.ContactViewModel
-import kotlinx.serialization.Serializable
-
-@Serializable
-object ContactListRoute
-
-@Serializable
-data class ContactDetailRoute(val contactId: Int)
-
-@Serializable
-object AddContactRoute
-
-@Serializable
-data class EditContactRoute(val contactId: Int)
+import com.contactsapp.viewmodel.ContactViewModelFactory
 
 @Composable
-fun ContactNavGraph() {
-    val navController = rememberNavController()
-    val viewModel: ContactViewModel = viewModel()
+fun ContactNavGraph(
+    modifier: Modifier = Modifier,
+    navController: NavHostController = rememberNavController()
+) {
     val context = LocalContext.current
+    val app = context.applicationContext as ContactsApplication
+    val viewModel: ContactViewModel = viewModel(
+        factory = ContactViewModelFactory(app.contactRepository)
+    )
 
+    // Quan sát LiveData thông báo sự kiện UI (ShowToast) qua observeAsState()
+    val uiEvent by viewModel.uiEvent.observeAsState()
+    LaunchedEffect(uiEvent) {
+        uiEvent?.let { event ->
+            when (event) {
+                is ContactUiEvent.ShowToast -> {
+                    Toast.makeText(context, event.message, Toast.LENGTH_SHORT).show()
+                    viewModel.clearUiEvent()
+                }
+            }
+        }
+    }
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .background(AppBgGradient)
     ) {
         NavHost(
             navController = navController,
-            startDestination = ContactListRoute,
+            startDestination = ContactRoute.List,
             enterTransition = {
                 slideIntoContainer(
                     towards = AnimatedContentTransitionScope.SlideDirection.Start,
@@ -73,73 +79,41 @@ fun ContactNavGraph() {
                 )
             }
         ) {
-
-        composable<ContactListRoute> {
-            ContactListScreen(
+            contactListScreen(
                 viewModel = viewModel,
                 onContactClick = { contact ->
-                    navController.navigate(ContactDetailRoute(contactId = contact.id))
+                    navController.navigateToContactDetail(contact.id)
                 },
                 onAddClick = {
-                    navController.navigate(AddContactRoute)
+                    navController.navigateToContactForm()
                 },
                 onEditClick = { contact ->
-                    navController.navigate(EditContactRoute(contactId = contact.id))
-                },
-                onDeleteClick = { contact ->
-                    viewModel.deleteContact(contact)
-                    Toast.makeText(context, "Đã xóa ${contact.name}", Toast.LENGTH_SHORT).show()
+                    navController.navigateToContactForm(contact.id)
                 }
             )
-        }
 
-        composable<ContactDetailRoute> { backStackEntry ->
-            val route: ContactDetailRoute = backStackEntry.toRoute()
-            ContactDetailScreen(
-                contactId = route.contactId,
+            contactDetailScreen(
                 viewModel = viewModel,
                 onBackClick = {
                     navController.popBackStack()
                 },
                 onEditClick = { contact ->
-                    navController.navigate(EditContactRoute(contactId = contact.id))
+                    navController.navigateToContactForm(contact.id)
                 },
-                onDeleteClick = { contact ->
-                    viewModel.deleteContact(contact)
-                    Toast.makeText(context, "Đã xóa ${contact.name}", Toast.LENGTH_SHORT).show()
+                onDeleteSuccess = {
                     navController.popBackStack()
                 }
             )
-        }
 
-        composable<AddContactRoute> {
-            ContactFormScreen(
-                contactId = null,
+            contactFormScreen(
                 viewModel = viewModel,
                 onBackClick = {
                     navController.popBackStack()
                 },
                 onSaveSuccess = {
-                    Toast.makeText(context, "Đã thêm liên hệ mới!", Toast.LENGTH_SHORT).show()
-                    navController.popBackStack()
-                }
-            )
-        }
-
-        composable<EditContactRoute> { backStackEntry ->
-            val route: EditContactRoute = backStackEntry.toRoute()
-            ContactFormScreen(
-                contactId = route.contactId,
-                viewModel = viewModel,
-                onBackClick = {
-                    navController.popBackStack()
-                },
-                onSaveSuccess = {
-                    Toast.makeText(context, "Đã cập nhật liên hệ!", Toast.LENGTH_SHORT).show()
                     navController.popBackStack()
                 }
             )
         }
     }
-}
 }
