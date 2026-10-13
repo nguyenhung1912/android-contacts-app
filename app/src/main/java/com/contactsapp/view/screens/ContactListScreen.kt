@@ -1,6 +1,8 @@
 package com.contactsapp.view.screens
 
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -11,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -25,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.contactsapp.model.Contact
 import com.contactsapp.ui.theme.*
+import com.contactsapp.util.PermissionUtils
 import com.contactsapp.util.makePhoneCall
 import com.contactsapp.view.components.ContactDialog
 import com.contactsapp.view.components.ContactList
@@ -45,8 +49,22 @@ fun ContactListScreen(
     val context = LocalContext.current
     val searchQuery by viewModel.searchQuery.collectAsState()
     val filteredContacts by viewModel.filteredContacts.collectAsState()
+    val isSyncing by viewModel.isSyncing.collectAsState()
 
     var contactToDelete by remember { mutableStateOf<Contact?>(null) }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissions ->
+        val readGranted = permissions[android.Manifest.permission.READ_CONTACTS] ?: false
+        val writeGranted = permissions[android.Manifest.permission.WRITE_CONTACTS] ?: false
+        if (readGranted && writeGranted) {
+            Toast.makeText(context, "Đã cấp quyền danh bạ hệ thống", Toast.LENGTH_SHORT).show()
+            viewModel.syncContacts()
+        } else {
+            Toast.makeText(context, "Cần cấp quyền danh bạ để đồng bộ với máy", Toast.LENGTH_LONG).show()
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -68,6 +86,33 @@ fun ContactListScreen(
                         )
                     },
                     actions = {
+                        IconButton(
+                            onClick = {
+                                if (!isSyncing) {
+                                    if (PermissionUtils.hasContactsPermissions(context)) {
+                                        viewModel.syncContacts()
+                                    } else {
+                                        permissionLauncher.launch(PermissionUtils.CONTACTS_PERMISSIONS)
+                                    }
+                                }
+                            },
+                            enabled = !isSyncing
+                        ) {
+                            if (isSyncing) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    strokeWidth = 2.dp,
+                                    color = PrimaryBlue
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Default.Refresh,
+                                    contentDescription = "Đồng bộ danh bạ",
+                                    tint = PrimaryBlue,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                        }
                         IconButton(onClick = onAddClick) {
                             Icon(
                                 imageVector = Icons.Default.Add,

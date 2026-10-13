@@ -17,12 +17,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
@@ -208,6 +211,48 @@ fun ContactDetailScreen(
                                     text = currentContact.email,
                                     fontSize = 14.sp,
                                     color = TextSecondary
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(10.dp))
+                            val (badgeText, badgeIcon, badgeColor, badgeBg) = when (currentContact.syncStatus) {
+                                com.contactsapp.model.SyncStatus.SYNCED -> SyncBadge(
+                                    text = "Đã đồng bộ với máy",
+                                    icon = Icons.Default.Check,
+                                    color = Color(0xFF059669),
+                                    bg = Color(0xFFD1FAE5)
+                                )
+                                com.contactsapp.model.SyncStatus.PENDING_INSERT, com.contactsapp.model.SyncStatus.PENDING_UPDATE -> SyncBadge(
+                                    text = "Đang chờ đồng bộ",
+                                    icon = Icons.Default.Refresh,
+                                    color = Color(0xFFD97706),
+                                    bg = Color(0xFFFEF3C7)
+                                )
+                                com.contactsapp.model.SyncStatus.LOCAL_ONLY -> SyncBadge(
+                                    text = "Chỉ lưu trong ứng dụng",
+                                    icon = Icons.Default.Person,
+                                    color = TextSecondary,
+                                    bg = CardBorder
+                                )
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(badgeBg)
+                                    .padding(horizontal = 10.dp, vertical = 5.dp)
+                            ) {
+                                Icon(
+                                    imageVector = badgeIcon,
+                                    contentDescription = null,
+                                    tint = badgeColor,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = badgeText,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = badgeColor
                                 )
                             }
                         }
@@ -566,3 +611,10 @@ private fun EmailDetailCard(
         }
     }
 }
+
+private data class SyncBadge(
+    val text: String,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val color: Color,
+    val bg: Color
+)

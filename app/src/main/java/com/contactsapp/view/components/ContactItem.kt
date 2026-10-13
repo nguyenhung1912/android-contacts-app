@@ -8,7 +8,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -57,12 +60,42 @@ fun ContactItem(
             Column(
                 modifier = Modifier.weight(1f)
             ) {
-                Text(
-                    text = contact.name,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp,
-                    color = TextPrimary
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = contact.name,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                        color = TextPrimary,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    when (contact.syncStatus) {
+                        com.contactsapp.model.SyncStatus.SYNCED -> {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = "Đã đồng bộ máy",
+                                tint = androidx.compose.ui.graphics.Color(0xFF10B981),
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
+                        com.contactsapp.model.SyncStatus.PENDING_INSERT, com.contactsapp.model.SyncStatus.PENDING_UPDATE -> {
+                            Icon(
+                                imageVector = Icons.Default.Refresh,
+                                contentDescription = "Đang chờ đồng bộ",
+                                tint = androidx.compose.ui.graphics.Color(0xFFF59E0B),
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
+                        com.contactsapp.model.SyncStatus.LOCAL_ONLY -> {
+                            Icon(
+                                imageVector = Icons.Default.Person,
+                                contentDescription = "Chỉ lưu nội bộ",
+                                tint = TextSecondary.copy(alpha = 0.5f),
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
+                    }
+                }
                 Spacer(modifier = Modifier.height(3.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
