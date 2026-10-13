@@ -1,9 +1,12 @@
 package com.contactsapp.data.provider
 
+import android.net.TestUri
 import org.junit.Assert.*
 import org.junit.Test
 
 class ContactsAppProviderTest {
+
+    private val testUri = TestUri()
 
     @Test
     fun contract_constantsAreValid() {
@@ -17,14 +20,14 @@ class ContactsAppProviderTest {
         assertTrue(columns.contains(ContactsAppContract.Columns._ID))
         assertTrue(columns.contains(ContactsAppContract.Columns.NAME))
         assertTrue(columns.contains(ContactsAppContract.Columns.EMAIL))
-        assertTrue(columns.contains(ContactsAppContract.Columns.AVATAR_COLOR))
+        assertFalse(columns.contains("avatar_color"))
         assertTrue(columns.contains(ContactsAppContract.Columns.PRIMARY_PHONE))
         assertTrue(columns.contains(ContactsAppContract.Columns.PHONE_NUMBERS))
         assertTrue(columns.contains(ContactsAppContract.Columns.SYSTEM_CONTACT_ID))
         assertTrue(columns.contains(ContactsAppContract.Columns.SYSTEM_RAW_CONTACT_ID))
         assertTrue(columns.contains(ContactsAppContract.Columns.SYNC_STATUS))
         assertTrue(columns.contains(ContactsAppContract.Columns.LAST_MODIFIED))
-        assertEquals(10, columns.size)
+        assertEquals(9, columns.size)
     }
 
     @Test
@@ -34,5 +37,23 @@ class ContactsAppProviderTest {
 
         val provider = ContactsAppProvider()
         assertTrue(provider.onCreate())
+    }
+
+    @Test(expected = UnsupportedOperationException::class)
+    fun provider_insert_throwsUnsupportedOperationException() {
+        val provider = ContactsAppProvider()
+        provider.insert(testUri, null)
+    }
+
+    @Test(expected = UnsupportedOperationException::class)
+    fun provider_update_throwsUnsupportedOperationException() {
+        val provider = ContactsAppProvider()
+        provider.update(testUri, null, null, null)
+    }
+
+    @Test(expected = UnsupportedOperationException::class)
+    fun provider_delete_throwsUnsupportedOperationException() {
+        val provider = ContactsAppProvider()
+        provider.delete(testUri, null, null)
     }
 }

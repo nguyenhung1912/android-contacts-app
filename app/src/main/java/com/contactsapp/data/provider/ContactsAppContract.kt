@@ -22,7 +22,6 @@ object ContactsAppContract {
         const val _ID = BaseColumns._ID
         const val NAME = "name"
         const val EMAIL = "email"
-        const val AVATAR_COLOR = "avatar_color"
         const val PRIMARY_PHONE = "primary_phone"
         const val PHONE_NUMBERS = "phone_numbers"
         const val SYSTEM_CONTACT_ID = "system_contact_id"
@@ -34,7 +33,6 @@ object ContactsAppContract {
             _ID,
             NAME,
             EMAIL,
-            AVATAR_COLOR,
             PRIMARY_PHONE,
             PHONE_NUMBERS,
             SYSTEM_CONTACT_ID,
