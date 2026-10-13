@@ -73,4 +73,42 @@ interface ContactDao {
         val numbersWithContactId = phoneNumbers.map { it.copy(id = 0, contactId = contact.id) }
         insertPhoneNumbers(numbersWithContactId)
     }
+
+    @Transaction
+    @Query("SELECT * FROM contacts ORDER BY name ASC")
+    suspend fun getAllContactsWithPhonesSync(): List<ContactWithPhoneNumbers>
+
+    @Transaction
+    @Query("SELECT * FROM contacts WHERE systemContactId = :systemContactId LIMIT 1")
+    suspend fun getContactBySystemId(systemContactId: Long): ContactWithPhoneNumbers?
+
+    @Transaction
+    @Query("SELECT * FROM contacts WHERE systemRawContactId = :systemRawContactId LIMIT 1")
+    suspend fun getContactBySystemRawId(systemRawContactId: Long): ContactWithPhoneNumbers?
+
+    @Query("""
+        UPDATE contacts 
+        SET systemContactId = :systemContactId, 
+            systemRawContactId = :systemRawContactId, 
+            syncStatus = :syncStatus,
+            lastModified = :lastModified
+        WHERE id = :contactId
+    """)
+    suspend fun updateSystemIds(
+        contactId: Long,
+        systemContactId: Long,
+        systemRawContactId: Long?,
+        syncStatus: String = "SYNCED",
+        lastModified: Long = System.currentTimeMillis()
+    )
+
+    @Query("UPDATE contacts SET syncStatus = :syncStatus, lastModified = :lastModified WHERE id = :contactId")
+    suspend fun updateSyncStatus(
+        contactId: Long,
+        syncStatus: String,
+        lastModified: Long = System.currentTimeMillis()
+    )
+
+    @Query("DELETE FROM contacts WHERE systemContactId = :systemContactId")
+    suspend fun deleteContactBySystemId(systemContactId: Long)
 }

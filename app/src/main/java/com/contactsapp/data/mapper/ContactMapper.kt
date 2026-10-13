@@ -5,14 +5,24 @@ import com.contactsapp.data.local.entity.PhoneNumberEntity
 import com.contactsapp.data.local.relation.ContactWithPhoneNumbers
 import com.contactsapp.model.Contact
 import com.contactsapp.model.PhoneNumberItem
+import com.contactsapp.model.SyncStatus
 
 fun ContactWithPhoneNumbers.toDomain(): Contact {
+    val status = try {
+        SyncStatus.valueOf(contact.syncStatus)
+    } catch (_: Exception) {
+        SyncStatus.SYNCED
+    }
     return Contact(
         id = contact.id,
         name = contact.name,
         email = contact.email,
         avatarColor = contact.avatarColor,
-        phoneNumbers = phoneNumbers.map { it.toDomain() }
+        phoneNumbers = phoneNumbers.map { it.toDomain() },
+        systemContactId = contact.systemContactId,
+        systemRawContactId = contact.systemRawContactId,
+        syncStatus = status,
+        lastModified = contact.lastModified
     )
 }
 
@@ -30,7 +40,11 @@ fun Contact.toEntity(): ContactEntity {
         id = id,
         name = name,
         email = email,
-        avatarColor = avatarColor
+        avatarColor = avatarColor,
+        systemContactId = systemContactId,
+        systemRawContactId = systemRawContactId,
+        syncStatus = syncStatus.name,
+        lastModified = lastModified
     )
 }
 

@@ -62,6 +62,51 @@ class FakeContactRepository : ContactRepository {
     override suspend fun deleteAllContacts() {
         contactsFlow.value = emptyList()
     }
+
+    override suspend fun getAllContactsSync(): List<Contact> = contactsFlow.value
+
+    override suspend fun getContactBySystemId(systemContactId: Long): Contact? {
+        return contactsFlow.value.find { it.systemContactId == systemContactId }
+    }
+
+    override suspend fun getContactBySystemRawId(systemRawContactId: Long): Contact? {
+        return contactsFlow.value.find { it.systemRawContactId == systemRawContactId }
+    }
+
+    override suspend fun updateSystemIds(
+        contactId: Long,
+        systemContactId: Long,
+        systemRawContactId: Long?,
+        syncStatus: String
+    ) {
+        val status = try {
+            com.contactsapp.model.SyncStatus.valueOf(syncStatus)
+        } catch (_: Exception) {
+            com.contactsapp.model.SyncStatus.SYNCED
+        }
+        contactsFlow.value = contactsFlow.value.map {
+            if (it.id == contactId) it.copy(
+                systemContactId = systemContactId,
+                systemRawContactId = systemRawContactId,
+                syncStatus = status
+            ) else it
+        }
+    }
+
+    override suspend fun updateSyncStatus(contactId: Long, syncStatus: String) {
+        val status = try {
+            com.contactsapp.model.SyncStatus.valueOf(syncStatus)
+        } catch (_: Exception) {
+            com.contactsapp.model.SyncStatus.SYNCED
+        }
+        contactsFlow.value = contactsFlow.value.map {
+            if (it.id == contactId) it.copy(syncStatus = status) else it
+        }
+    }
+
+    override suspend fun deleteContactBySystemId(systemContactId: Long) {
+        contactsFlow.value = contactsFlow.value.filter { it.systemContactId != systemContactId }
+    }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)

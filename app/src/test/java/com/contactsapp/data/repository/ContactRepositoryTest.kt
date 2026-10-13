@@ -101,6 +101,60 @@ class FakeContactDao : ContactDao {
         notifyDataChanged()
     }
 
+    override suspend fun getAllContactsWithPhonesSync(): List<ContactWithPhoneNumbers> {
+        return contactsMap.values.map { contact ->
+            val phones = phonesMap.values.filter { it.contactId == contact.id }
+            ContactWithPhoneNumbers(contact = contact, phoneNumbers = phones)
+        }
+    }
+
+    override suspend fun getContactBySystemId(systemContactId: Long): ContactWithPhoneNumbers? {
+        val contact = contactsMap.values.find { it.systemContactId == systemContactId } ?: return null
+        val phones = phonesMap.values.filter { it.contactId == contact.id }
+        return ContactWithPhoneNumbers(contact = contact, phoneNumbers = phones)
+    }
+
+    override suspend fun getContactBySystemRawId(systemRawContactId: Long): ContactWithPhoneNumbers? {
+        val contact = contactsMap.values.find { it.systemRawContactId == systemRawContactId } ?: return null
+        val phones = phonesMap.values.filter { it.contactId == contact.id }
+        return ContactWithPhoneNumbers(contact = contact, phoneNumbers = phones)
+    }
+
+    override suspend fun updateSystemIds(
+        contactId: Long,
+        systemContactId: Long,
+        systemRawContactId: Long?,
+        syncStatus: String,
+        lastModified: Long
+    ) {
+        val contact = contactsMap[contactId] ?: return
+        contactsMap[contactId] = contact.copy(
+            systemContactId = systemContactId,
+            systemRawContactId = systemRawContactId,
+            syncStatus = syncStatus,
+            lastModified = lastModified
+        )
+        notifyDataChanged()
+    }
+
+    override suspend fun updateSyncStatus(
+        contactId: Long,
+        syncStatus: String,
+        lastModified: Long
+    ) {
+        val contact = contactsMap[contactId] ?: return
+        contactsMap[contactId] = contact.copy(
+            syncStatus = syncStatus,
+            lastModified = lastModified
+        )
+        notifyDataChanged()
+    }
+
+    override suspend fun deleteContactBySystemId(systemContactId: Long) {
+        val contact = contactsMap.values.find { it.systemContactId == systemContactId } ?: return
+        deleteContactById(contact.id)
+    }
+
     // Tiện ích kiểm tra nội bộ trong test
     fun getPhoneCount(): Int = phonesMap.size
 }
@@ -218,5 +272,37 @@ class ContactRepositoryTest {
         val searchBySubPhone = repository.searchContacts("555999").first()
         assertEquals(1, searchBySubPhone.size)
         assertEquals("Trần Thị Mai", searchBySubPhone[0].name)
+    }
+
+    @Test
+    fun syncMethods_updateAndRetrieveBySystemContactId() = runTest(testDispatcher) {
+        val contact = Contact(
+            name = "Trần Sync",
+            phoneNumbers = listOf(PhoneNumberItem(number = "0988776655", isPrimary = true))
+        )
+        val id = repository.insertContact(contact)
+        repository.updateSystemIds(
+            contactId = id,
+            systemContactId = 777L,
+            systemRawContactId = 888L,
+            syncStatus = "SYNCED"
+        )
+
+        val retrieved = repository.getContactBySystemId(777L)
+        assertNotNull(retrieved)
+        assertEquals(id, retrieved?.id)
+        assertEquals("Trần Sync", retrieved?.name)
+        assertEquals(777L, retrieved?.systemContactId)
+        assertEquals(888L, retrieved?.systemRawContactId)
+
+        // Test đồng bộ tất cả
+        val allSync = repository.getAllContactsSync()
+        assertEquals(1, allSync.size)
+        assertEquals(777L, allSync[0].systemContactId)
+
+        // Test xóa theo system id
+        repository.deleteContactBySystemId(777L)
+        assertNull(repository.getContactBySystemId(777L))
+        assertTrue(repository.getAllContactsSync().isEmpty())
     }
 }
