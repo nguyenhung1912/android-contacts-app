@@ -5,7 +5,6 @@ import kotlinx.coroutines.flow.StateFlow
 
 interface ContactSyncRepository {
     val isSyncing: StateFlow<Boolean>
-    val lastSyncTime: StateFlow<Long?>
 
     suspend fun syncAll(): SyncResult
 
@@ -16,6 +15,4 @@ interface ContactSyncRepository {
     suspend fun syncDeleteToSystem(contact: Contact): Boolean
 
     fun startObservingSystemContacts()
-
-    fun stopObservingSystemContacts()
 }

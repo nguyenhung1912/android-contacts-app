@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.Flow
 interface ContactDao {
 
     @Transaction
-    @Query("SELECT * FROM contacts WHERE syncStatus != 'PENDING_DELETE' ORDER BY name ASC")
+    @Query("SELECT * FROM contacts WHERE syncStatus != 'PENDING_DELETE'")
     fun getAllContactsWithPhones(): Flow<List<ContactWithPhoneNumbers>>
 
     @Transaction
@@ -21,16 +21,6 @@ interface ContactDao {
     @Query("SELECT * FROM contacts WHERE id = :contactId")
     suspend fun getContactWithPhonesByIdSync(contactId: Long): ContactWithPhoneNumbers?
 
-    @Transaction
-    @Query("""
-        SELECT DISTINCT c.* FROM contacts c 
-        LEFT JOIN phone_numbers p ON c.id = p.contactId 
-        WHERE c.syncStatus != 'PENDING_DELETE' 
-          AND (c.name LIKE '%' || :query || '%' OR p.number LIKE '%' || :query || '%')
-        ORDER BY c.name ASC
-    """)
-    fun searchContactsWithPhones(query: String): Flow<List<ContactWithPhoneNumbers>>
-
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertContact(contact: ContactEntity): Long
 
@@ -40,14 +30,8 @@ interface ContactDao {
     @Update
     suspend fun updateContact(contact: ContactEntity)
 
-    @Delete
-    suspend fun deleteContact(contact: ContactEntity)
-
     @Query("DELETE FROM contacts WHERE id = :contactId")
     suspend fun deleteContactById(contactId: Long)
-
-    @Query("DELETE FROM contacts")
-    suspend fun deleteAllContacts()
 
     @Query("DELETE FROM phone_numbers WHERE contactId = :contactId")
     suspend fun deletePhoneNumbersByContactId(contactId: Long)
@@ -75,16 +59,8 @@ interface ContactDao {
     }
 
     @Transaction
-    @Query("SELECT * FROM contacts ORDER BY name ASC")
+    @Query("SELECT * FROM contacts")
     suspend fun getAllContactsWithPhonesSync(): List<ContactWithPhoneNumbers>
-
-    @Transaction
-    @Query("SELECT * FROM contacts WHERE systemContactId = :systemContactId LIMIT 1")
-    suspend fun getContactBySystemId(systemContactId: Long): ContactWithPhoneNumbers?
-
-    @Transaction
-    @Query("SELECT * FROM contacts WHERE systemRawContactId = :systemRawContactId LIMIT 1")
-    suspend fun getContactBySystemRawId(systemRawContactId: Long): ContactWithPhoneNumbers?
 
     @Query("""
         UPDATE contacts 
@@ -108,7 +84,4 @@ interface ContactDao {
         syncStatus: String,
         lastModified: Long = System.currentTimeMillis()
     )
-
-    @Query("DELETE FROM contacts WHERE systemContactId = :systemContactId")
-    suspend fun deleteContactBySystemId(systemContactId: Long)
 }

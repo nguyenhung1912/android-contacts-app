@@ -33,12 +33,6 @@ class ContactRepositoryImpl(
         contactDao.getContactWithPhonesByIdSync(id)?.toDomain()
     }
 
-    override fun searchContacts(query: String): Flow<List<Contact>> {
-        return contactDao.searchContactsWithPhones(query)
-            .map { list -> list.map { it.toDomain() } }
-            .flowOn(ioDispatcher)
-    }
-
     override suspend fun insertContact(contact: Contact): Long = withContext(ioDispatcher) {
         val contactEntity = contact.toEntity()
         val phoneEntities = contact.toPhoneEntities(contactId = 0)
@@ -55,20 +49,8 @@ class ContactRepositoryImpl(
         contactDao.deleteContactById(contactId)
     }
 
-    override suspend fun deleteAllContacts() = withContext(ioDispatcher) {
-        contactDao.deleteAllContacts()
-    }
-
     override suspend fun getAllContactsSync(): List<Contact> = withContext(ioDispatcher) {
         contactDao.getAllContactsWithPhonesSync().map { it.toDomain() }
-    }
-
-    override suspend fun getContactBySystemId(systemContactId: Long): Contact? = withContext(ioDispatcher) {
-        contactDao.getContactBySystemId(systemContactId)?.toDomain()
-    }
-
-    override suspend fun getContactBySystemRawId(systemRawContactId: Long): Contact? = withContext(ioDispatcher) {
-        contactDao.getContactBySystemRawId(systemRawContactId)?.toDomain()
     }
 
     override suspend fun updateSystemIds(
@@ -85,9 +67,5 @@ class ContactRepositoryImpl(
         syncStatus: String
     ) = withContext(ioDispatcher) {
         contactDao.updateSyncStatus(contactId, syncStatus)
-    }
-
-    override suspend fun deleteContactBySystemId(systemContactId: Long) = withContext(ioDispatcher) {
-        contactDao.deleteContactBySystemId(systemContactId)
     }
 }

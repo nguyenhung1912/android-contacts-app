@@ -12,7 +12,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -30,7 +29,6 @@ import com.contactsapp.model.Contact
 import com.contactsapp.ui.theme.*
 import com.contactsapp.util.PermissionUtils
 import com.contactsapp.util.makePhoneCall
-import com.contactsapp.view.components.ContactDialog
 import com.contactsapp.view.components.ContactList
 import com.contactsapp.view.components.ContactSearchBar
 import com.contactsapp.viewmodel.ContactViewModel
@@ -40,18 +38,12 @@ import com.contactsapp.viewmodel.ContactViewModel
 fun ContactListScreen(
     viewModel: ContactViewModel,
     onContactClick: (Contact) -> Unit,
-    onAddClick: () -> Unit,
-    onEditClick: (Contact) -> Unit,
-    onDeleteClick: (Contact) -> Unit = { contact ->
-        viewModel.deleteContact(contact)
-    }
+    onAddClick: () -> Unit
 ) {
     val context = LocalContext.current
     val searchQuery by viewModel.searchQuery.collectAsState()
     val filteredContacts by viewModel.filteredContacts.collectAsState()
     val isSyncing by viewModel.isSyncing.collectAsState()
-
-    var contactToDelete by remember { mutableStateOf<Contact?>(null) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
@@ -193,27 +185,5 @@ fun ContactListScreen(
                 )
             }
         }
-
-        ContactDialog(
-            visible = contactToDelete != null,
-            onDismissRequest = { contactToDelete = null },
-            title = "Xóa liên hệ?",
-            icon = Icons.Default.Delete,
-            iconTint = DeleteRed,
-            iconBackground = DeleteRedBg,
-            message = "Bạn có chắc chắn muốn xóa \"${contactToDelete?.name}\"?\nHành động này không thể hoàn tác.",
-            confirmText = "Xóa liên hệ",
-            confirmButtonGradient = Brush.horizontalGradient(listOf(DeleteRed, DeleteRed)),
-            onConfirm = {
-                val contact = contactToDelete
-                contactToDelete = null
-                if (contact != null) {
-                    onDeleteClick(contact)
-                    Toast.makeText(context, "Đã xóa ${contact.name}", Toast.LENGTH_SHORT).show()
-                }
-            },
-            dismissText = "Hủy",
-            onDismiss = { contactToDelete = null }
-        )
     }
 }

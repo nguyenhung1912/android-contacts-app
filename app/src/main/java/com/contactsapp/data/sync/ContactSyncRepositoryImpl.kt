@@ -28,9 +28,6 @@ class ContactSyncRepositoryImpl(
     private val _isSyncing = MutableStateFlow(false)
     override val isSyncing: StateFlow<Boolean> = _isSyncing.asStateFlow()
 
-    private val _lastSyncTime = MutableStateFlow<Long?>(null)
-    override val lastSyncTime: StateFlow<Long?> = _lastSyncTime.asStateFlow()
-
     private val syncMutex = Mutex()
     private var contentObserver: ContactsContentObserver? = null
 
@@ -184,7 +181,6 @@ class ContactSyncRepositoryImpl(
 
                 val now = System.currentTimeMillis()
                 lastSelfWriteTime = now
-                _lastSyncTime.value = now
                 SyncResult.Success(
                     importedCount = importedCount,
                     exportedCount = exportedCount,
@@ -326,14 +322,6 @@ class ContactSyncRepositoryImpl(
         }
     }
 
-    override fun stopObservingSystemContacts() {
-        val observer = contentObserver ?: return
-        try {
-            context?.contentResolver?.unregisterContentObserver(observer)
-        } catch (_: Exception) {
-        }
-        contentObserver = null
-    }
 
     private fun isMatchByPhoneOrName(room: Contact, sys: Contact): Boolean {
         val sysPhones = sys.phoneNumbers.map { cleanPhone(it.number) }.filter { it.isNotBlank() }

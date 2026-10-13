@@ -9,7 +9,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -36,15 +35,6 @@ class FakeContactRepository : ContactRepository {
         return contactsFlow.value.find { it.id == id }
     }
 
-    override fun searchContacts(query: String): Flow<List<Contact>> {
-        return contactsFlow.map { list ->
-            list.filter { c ->
-                c.name.contains(query, ignoreCase = true) ||
-                c.phoneNumbers.any { it.number.contains(query, ignoreCase = true) }
-            }
-        }
-    }
-
     override suspend fun insertContact(contact: Contact): Long {
         val nextId = (contactsFlow.value.maxOfOrNull { it.id } ?: 0L) + 1L
         val saved = contact.copy(id = nextId)
@@ -60,19 +50,7 @@ class FakeContactRepository : ContactRepository {
         contactsFlow.value = contactsFlow.value.filter { it.id != contactId }
     }
 
-    override suspend fun deleteAllContacts() {
-        contactsFlow.value = emptyList()
-    }
-
     override suspend fun getAllContactsSync(): List<Contact> = contactsFlow.value
-
-    override suspend fun getContactBySystemId(systemContactId: Long): Contact? {
-        return contactsFlow.value.find { it.systemContactId == systemContactId }
-    }
-
-    override suspend fun getContactBySystemRawId(systemRawContactId: Long): Contact? {
-        return contactsFlow.value.find { it.systemRawContactId == systemRawContactId }
-    }
 
     override suspend fun updateSystemIds(
         contactId: Long,
@@ -103,10 +81,6 @@ class FakeContactRepository : ContactRepository {
         contactsFlow.value = contactsFlow.value.map {
             if (it.id == contactId) it.copy(syncStatus = status) else it
         }
-    }
-
-    override suspend fun deleteContactBySystemId(systemContactId: Long) {
-        contactsFlow.value = contactsFlow.value.filter { it.systemContactId != systemContactId }
     }
 }
 
@@ -189,7 +163,7 @@ class ContactViewModelTest {
     }
 
     @Test
-    fun sortOrder_sortsContactsAZ_and_ZA_correctly() = runTest(testDispatcher) {
+    fun filteredContacts_sortsContactsAZ_usingVietnameseCollator_byDefault() = runTest(testDispatcher) {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.contacts.collect {} }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.filteredContacts.collect {} }
 
@@ -200,21 +174,11 @@ class ContactViewModelTest {
         )
         testDispatcher.scheduler.advanceUntilIdle()
 
-        // Mặc định là A-Z
-        viewModel.sortContactsAZ()
-        testDispatcher.scheduler.advanceUntilIdle()
+        // Mặc định luôn sắp xếp A-Z theo Tiếng Việt
         val listAZ = viewModel.filteredContacts.value
         assertEquals("An Nhiên", listAZ[0].name)
         assertEquals("Bảo Long", listAZ[1].name)
         assertEquals("Đỗ Cường", listAZ[2].name)
-
-        // Sắp xếp Z-A
-        viewModel.sortContactsZA()
-        testDispatcher.scheduler.advanceUntilIdle()
-        val listZA = viewModel.filteredContacts.value
-        assertEquals("Đỗ Cường", listZA[0].name)
-        assertEquals("Bảo Long", listZA[1].name)
-        assertEquals("An Nhiên", listZA[2].name)
     }
 
     @Test
@@ -241,7 +205,6 @@ class ContactViewModelTest {
         val fakeSyncRepo = object : com.contactsapp.data.sync.ContactSyncRepository {
             val _syncing = MutableStateFlow(false)
             override val isSyncing: StateFlow<Boolean> = _syncing
-            override val lastSyncTime: StateFlow<Long?> = MutableStateFlow(null)
 
             override suspend fun syncAll(): com.contactsapp.data.sync.SyncResult {
                 return com.contactsapp.data.sync.SyncResult.Success(importedCount = 2, exportedCount = 1, updatedCount = 0, deletedCount = 0)
@@ -250,7 +213,6 @@ class ContactViewModelTest {
             override suspend fun syncUpdateToSystem(contact: Contact): Boolean = true
             override suspend fun syncDeleteToSystem(contact: Contact): Boolean = true
             override fun startObservingSystemContacts() {}
-            override fun stopObservingSystemContacts() {}
         }
 
         val syncViewModel = ContactViewModel(fakeRepository, fakeSyncRepo)

@@ -4,7 +4,6 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.asLiveData
 import androidx.lifecycle.viewModelScope
 import com.contactsapp.data.repository.ContactRepository
 import com.contactsapp.data.sync.ContactSyncRepository
@@ -15,11 +14,6 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.text.Collator
 import java.util.Locale
-
-enum class SortOrder {
-    ASCENDING,
-    DESCENDING
-}
 
 sealed interface ContactUiEvent {
     data class ShowToast(val message: String) : ContactUiEvent
@@ -37,9 +31,6 @@ class ContactViewModel(
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
-    private val _sortOrder = MutableStateFlow(SortOrder.ASCENDING)
-    val sortOrder: StateFlow<SortOrder> = _sortOrder.asStateFlow()
-
     val isSyncing: StateFlow<Boolean> = syncRepository?.isSyncing ?: MutableStateFlow(false).asStateFlow()
 
     // Sử dụng LiveData cho các UI Single Events (Toast thông báo, kết quả thao tác CSDL)
@@ -54,10 +45,10 @@ class ContactViewModel(
             initialValue = emptyList()
         )
 
-    // Flow kết hợp xử lý lọc tìm kiếm (cả tên và các số điện thoại con) cùng bộ sắp xếp tiếng Việt
+    // Flow kết hợp xử lý lọc tìm kiếm (cả tên và các số điện thoại con) cùng bộ sắp xếp tiếng Việt A-Z
     val filteredContacts: StateFlow<List<Contact>> = combine(
-        contacts, _searchQuery, _sortOrder
-    ) { contactList, query, order ->
+        contacts, _searchQuery
+    ) { contactList, query ->
         val filtered = if (query.isBlank()) {
             contactList
         } else {
@@ -67,30 +58,15 @@ class ContactViewModel(
                 (contact.email?.contains(query, ignoreCase = true) == true)
             }
         }
-        val comparator = when (order) {
-            SortOrder.ASCENDING -> Comparator<Contact> { c1, c2 -> collator.compare(c1.name, c2.name) }
-            SortOrder.DESCENDING -> Comparator<Contact> { c1, c2 -> collator.compare(c2.name, c1.name) }
-        }
-        filtered.sortedWith(comparator)
+        filtered.sortedWith { c1, c2 -> collator.compare(c1.name, c2.name) }
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = emptyList()
     )
 
-    // Sử dụng LiveData quan sát danh sách liên hệ để chứng minh kết hợp LiveData & Flow
-    val contactsLiveData: LiveData<List<Contact>> = filteredContacts.asLiveData(viewModelScope.coroutineContext)
-
     fun updateSearchQuery(query: String) {
         _searchQuery.value = query
-    }
-
-    fun sortContactsAZ() {
-        _sortOrder.value = SortOrder.ASCENDING
-    }
-
-    fun sortContactsZA() {
-        _sortOrder.value = SortOrder.DESCENDING
     }
 
     fun clearUiEvent() {
@@ -167,13 +143,6 @@ class ContactViewModel(
                 repository.deleteContact(contact.id)
             }
             _uiEvent.value = ContactUiEvent.ShowToast("Đã xóa \"${contact.name}\"")
-        }
-    }
-
-    fun deleteAllContacts() {
-        viewModelScope.launch {
-            repository.deleteAllContacts()
-            _uiEvent.value = ContactUiEvent.ShowToast("Đã xóa tất cả liên hệ")
         }
     }
 

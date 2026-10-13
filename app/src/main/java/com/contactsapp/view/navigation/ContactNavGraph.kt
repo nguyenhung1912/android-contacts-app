@@ -89,9 +89,6 @@ fun ContactNavGraph(
                 },
                 onAddClick = {
                     navController.navigateToContactForm()
-                },
-                onEditClick = { contact ->
-                    navController.navigateToContactForm(contact.id)
                 }
             )
 

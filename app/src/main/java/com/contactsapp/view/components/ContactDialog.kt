@@ -39,8 +39,7 @@ fun ContactDialog(
     confirmButtonGradient: Brush = ElectricBlueGradient,
     onConfirm: () -> Unit,
     dismissText: String? = "Hủy",
-    onDismiss: (() -> Unit)? = onDismissRequest,
-    customContent: (@Composable () -> Unit)? = null
+    onDismiss: (() -> Unit)? = onDismissRequest
 ) {
     AnimatedVisibility(
         visible = visible,
@@ -130,10 +129,6 @@ fun ContactDialog(
                             )
                         }
 
-                        if (customContent != null) {
-                            Spacer(modifier = Modifier.height(12.dp))
-                            customContent()
-                        }
 
                         Spacer(modifier = Modifier.height(20.dp))
 
