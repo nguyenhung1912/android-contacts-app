@@ -4,7 +4,7 @@ import com.contactsapp.data.system.FakeSystemContactDataSource
 import com.contactsapp.model.Contact
 import com.contactsapp.model.PhoneNumberItem
 import com.contactsapp.model.SyncStatus
-import com.contactsapp.viewmodel.FakeContactRepository
+import com.contactsapp.fake.FakeContactRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope

@@ -101,12 +101,10 @@ class SystemContactDataSourceImpl(
                             val customLabel = if (phoneLabelIdx >= 0) c.getString(phoneLabelIdx) else null
                             val isPrimary = if (isPrimaryIdx >= 0) c.getInt(isPrimaryIdx) > 0 else false
 
-                            val label = when (type) {
-                                ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE -> "Di động"
-                                ContactsContract.CommonDataKinds.Phone.TYPE_WORK -> "Công việc"
-                                ContactsContract.CommonDataKinds.Phone.TYPE_HOME -> "Nhà riêng"
-                                ContactsContract.CommonDataKinds.Phone.TYPE_CUSTOM -> customLabel ?: "Khác"
-                                else -> "Khác"
+                            val label = if (type == ContactsContract.CommonDataKinds.Phone.TYPE_CUSTOM && !customLabel.isNullOrBlank()) {
+                                customLabel
+                            } else {
+                                com.contactsapp.model.PhoneLabel.fromSystemType(type).displayName
                             }
 
                             if (accumulator.phoneNumbers.none { it.number == cleanNumber }) {
@@ -333,12 +331,7 @@ class SystemContactDataSourceImpl(
     }
 
     private fun mapLabelToPhoneType(label: String): Int {
-        return when (label.trim().lowercase()) {
-            "di động" -> ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE
-            "công việc" -> ContactsContract.CommonDataKinds.Phone.TYPE_WORK
-            "nhà riêng" -> ContactsContract.CommonDataKinds.Phone.TYPE_HOME
-            else -> ContactsContract.CommonDataKinds.Phone.TYPE_OTHER
-        }
+        return com.contactsapp.model.PhoneLabel.fromDisplayName(label).systemType
     }
 
     private data class SystemContactAccumulator(

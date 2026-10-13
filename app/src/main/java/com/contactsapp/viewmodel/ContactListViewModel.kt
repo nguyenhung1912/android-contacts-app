@@ -3,25 +3,19 @@ package com.contactsapp.viewmodel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.contactsapp.data.repository.ContactRepository
 import com.contactsapp.data.sync.ContactSyncRepository
 import com.contactsapp.data.sync.SyncResult
 import com.contactsapp.model.Contact
-import com.contactsapp.model.PhoneNumberItem
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.text.Collator
 import java.util.Locale
 
-sealed interface ContactUiEvent {
-    data class ShowToast(val message: String) : ContactUiEvent
-}
-
-class ContactViewModel(
+class ContactListViewModel(
     private val repository: ContactRepository,
-    private val syncRepository: ContactSyncRepository? = null
+    private val syncRepository: ContactSyncRepository
 ) : ViewModel() {
 
     private val collator: Collator = Collator.getInstance(Locale.forLanguageTag("vi-VN")).apply {
@@ -31,13 +25,11 @@ class ContactViewModel(
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
-    val isSyncing: StateFlow<Boolean> = syncRepository?.isSyncing ?: MutableStateFlow(false).asStateFlow()
+    val isSyncing: StateFlow<Boolean> = syncRepository.isSyncing
 
-    // Sử dụng LiveData cho các UI Single Events (Toast thông báo, kết quả thao tác CSDL)
     private val _uiEvent = MutableLiveData<ContactUiEvent?>()
     val uiEvent: LiveData<ContactUiEvent?> = _uiEvent
 
-    // Sử dụng Kotlin Flow để quan sát luồng dữ liệu thay đổi realtime từ Room Database
     val contacts: StateFlow<List<Contact>> = repository.getContactsStream()
         .stateIn(
             scope = viewModelScope,
@@ -45,7 +37,6 @@ class ContactViewModel(
             initialValue = emptyList()
         )
 
-    // Flow kết hợp xử lý lọc tìm kiếm (cả tên và các số điện thoại con) cùng bộ sắp xếp tiếng Việt A-Z
     val filteredContacts: StateFlow<List<Contact>> = combine(
         contacts, _searchQuery
     ) { contactList, query ->
@@ -74,7 +65,6 @@ class ContactViewModel(
     }
 
     fun syncContacts(onComplete: ((SyncResult) -> Unit)? = null) {
-        if (syncRepository == null) return
         viewModelScope.launch {
             val result = syncRepository.syncAll()
             when (result) {
@@ -98,81 +88,7 @@ class ContactViewModel(
         }
     }
 
-    fun addContact(
-        name: String,
-        phoneNumbers: List<PhoneNumberItem>,
-        email: String? = null,
-        onSuccess: (() -> Unit)? = null
-    ) {
-        viewModelScope.launch {
-            val contact = Contact(
-                name = name,
-                email = email,
-                phoneNumbers = phoneNumbers
-            )
-            if (syncRepository != null) {
-                syncRepository.syncInsertToSystem(contact)
-            } else {
-                repository.insertContact(contact)
-            }
-            _uiEvent.value = ContactUiEvent.ShowToast("Đã thêm liên hệ \"$name\"")
-            onSuccess?.invoke()
-        }
-    }
-
-    fun updateContact(
-        contact: Contact,
-        onSuccess: (() -> Unit)? = null
-    ) {
-        viewModelScope.launch {
-            if (syncRepository != null) {
-                syncRepository.syncUpdateToSystem(contact)
-            } else {
-                repository.updateContact(contact)
-            }
-            _uiEvent.value = ContactUiEvent.ShowToast("Đã cập nhật liên hệ \"${contact.name}\"")
-            onSuccess?.invoke()
-        }
-    }
-
-    fun deleteContact(contact: Contact) {
-        viewModelScope.launch {
-            if (syncRepository != null) {
-                syncRepository.syncDeleteToSystem(contact)
-            } else {
-                repository.deleteContact(contact.id)
-            }
-            _uiEvent.value = ContactUiEvent.ShowToast("Đã xóa \"${contact.name}\"")
-        }
-    }
-
-    fun getContactById(id: Long): Contact? {
-        return filteredContacts.value.find { it.id == id }
-            ?: contacts.value.find { it.id == id }
-    }
-
-    suspend fun getContactByIdSync(id: Long): Contact? {
-        return repository.getContactByIdSync(id)
-    }
-
-    fun getContactStreamById(id: Long): Flow<Contact?> {
-        return repository.getContactById(id)
-    }
-
     fun startObservingSystemContacts() {
-        syncRepository?.startObservingSystemContacts()
-    }
-}
-
-class ContactViewModelFactory(
-    private val repository: ContactRepository,
-    private val syncRepository: ContactSyncRepository? = null
-) : ViewModelProvider.Factory {
-    @Suppress("UNCHECKED_CAST")
-    override fun <T : ViewModel> create(modelClass: Class<T>): T {
-        if (modelClass.isAssignableFrom(ContactViewModel::class.java)) {
-            return ContactViewModel(repository, syncRepository) as T
-        }
-        throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
+        syncRepository.startObservingSystemContacts()
     }
 }

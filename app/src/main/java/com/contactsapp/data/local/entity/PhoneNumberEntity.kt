@@ -4,6 +4,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.contactsapp.model.PhoneLabel
 
 @Entity(
     tableName = "phone_numbers",
@@ -25,6 +26,6 @@ data class PhoneNumberEntity(
     val id: Long = 0,
     val contactId: Long,
     val number: String,
-    val label: String = "Di động",
+    val label: String = PhoneLabel.DEFAULT.displayName,
     val isPrimary: Boolean = false
 )

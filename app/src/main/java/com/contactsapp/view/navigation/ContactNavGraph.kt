@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -19,9 +20,11 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
 import com.contactsapp.ContactsApplication
 import com.contactsapp.ui.theme.AppBgGradient
+import com.contactsapp.viewmodel.AppViewModelFactory
+import com.contactsapp.viewmodel.ContactDetailViewModel
+import com.contactsapp.viewmodel.ContactFormViewModel
+import com.contactsapp.viewmodel.ContactListViewModel
 import com.contactsapp.viewmodel.ContactUiEvent
-import com.contactsapp.viewmodel.ContactViewModel
-import com.contactsapp.viewmodel.ContactViewModelFactory
 
 @Composable
 fun ContactNavGraph(
@@ -30,25 +33,49 @@ fun ContactNavGraph(
 ) {
     val context = LocalContext.current
     val app = context.applicationContext as ContactsApplication
-    val viewModel: ContactViewModel = viewModel(
-        factory = ContactViewModelFactory(
+    val viewModelFactory = remember {
+        AppViewModelFactory(
             repository = app.contactRepository,
             syncRepository = app.syncRepository
         )
-    )
+    }
+
+    val listViewModel: ContactListViewModel = viewModel(factory = viewModelFactory)
+    val detailViewModel: ContactDetailViewModel = viewModel(factory = viewModelFactory)
+    val formViewModel: ContactFormViewModel = viewModel(factory = viewModelFactory)
 
     // Quan sát LiveData thông báo sự kiện UI (ShowToast) qua observeAsState()
-    val uiEvent by viewModel.uiEvent.observeAsState()
-    LaunchedEffect(uiEvent) {
-        uiEvent?.let { event ->
-            when (event) {
-                is ContactUiEvent.ShowToast -> {
-                    Toast.makeText(context, event.message, Toast.LENGTH_SHORT).show()
-                    viewModel.clearUiEvent()
-                }
+    val listUiEvent by listViewModel.uiEvent.observeAsState()
+    val detailUiEvent by detailViewModel.uiEvent.observeAsState()
+    val formUiEvent by formViewModel.uiEvent.observeAsState()
+
+    LaunchedEffect(listUiEvent) {
+        listUiEvent?.let { event ->
+            if (event is ContactUiEvent.ShowToast) {
+                Toast.makeText(context, event.message, Toast.LENGTH_SHORT).show()
+                listViewModel.clearUiEvent()
             }
         }
     }
+
+    LaunchedEffect(detailUiEvent) {
+        detailUiEvent?.let { event ->
+            if (event is ContactUiEvent.ShowToast) {
+                Toast.makeText(context, event.message, Toast.LENGTH_SHORT).show()
+                detailViewModel.clearUiEvent()
+            }
+        }
+    }
+
+    LaunchedEffect(formUiEvent) {
+        formUiEvent?.let { event ->
+            if (event is ContactUiEvent.ShowToast) {
+                Toast.makeText(context, event.message, Toast.LENGTH_SHORT).show()
+                formViewModel.clearUiEvent()
+            }
+        }
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -83,7 +110,7 @@ fun ContactNavGraph(
             }
         ) {
             contactListScreen(
-                viewModel = viewModel,
+                viewModel = listViewModel,
                 onContactClick = { contact ->
                     navController.navigateToContactDetail(contact.id)
                 },
@@ -93,7 +120,7 @@ fun ContactNavGraph(
             )
 
             contactDetailScreen(
-                viewModel = viewModel,
+                viewModel = detailViewModel,
                 onBackClick = {
                     navController.popBackStack()
                 },
@@ -106,7 +133,7 @@ fun ContactNavGraph(
             )
 
             contactFormScreen(
-                viewModel = viewModel,
+                viewModel = formViewModel,
                 onBackClick = {
                     navController.popBackStack()
                 },

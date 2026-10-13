@@ -6,14 +6,14 @@ import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.contactsapp.model.Contact
 import com.contactsapp.view.screens.ContactDetailScreen
-import com.contactsapp.viewmodel.ContactViewModel
+import com.contactsapp.viewmodel.ContactDetailViewModel
 
 fun NavController.navigateToContactDetail(contactId: Long) {
     navigate(ContactRoute.Detail(contactId = contactId))
 }
 
 fun NavGraphBuilder.contactDetailScreen(
-    viewModel: ContactViewModel,
+    viewModel: ContactDetailViewModel,
     onBackClick: () -> Unit,
     onEditClick: (Contact) -> Unit,
     onDeleteSuccess: () -> Unit

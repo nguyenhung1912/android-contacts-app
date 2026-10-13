@@ -1,6 +1,7 @@
 package com.contactsapp.data.repository
 
 import com.contactsapp.model.Contact
+import com.contactsapp.model.SyncStatus
 import kotlinx.coroutines.flow.Flow
 
 interface ContactRepository {
@@ -15,7 +16,7 @@ interface ContactRepository {
         contactId: Long,
         systemContactId: Long,
         systemRawContactId: Long?,
-        syncStatus: String = "SYNCED"
+        syncStatus: SyncStatus = SyncStatus.SYNCED
     )
-    suspend fun updateSyncStatus(contactId: Long, syncStatus: String)
+    suspend fun updateSyncStatus(contactId: Long, syncStatus: SyncStatus)
 }

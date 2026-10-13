@@ -31,11 +31,13 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.contactsapp.model.Contact
+import com.contactsapp.model.PhoneLabel
 import com.contactsapp.model.PhoneNumberItem
 import com.contactsapp.ui.theme.*
-import com.contactsapp.viewmodel.ContactViewModel
+import com.contactsapp.util.appTextFieldColors
+import com.contactsapp.viewmodel.ContactFormViewModel
 
-private val AVAILABLE_LABELS = listOf("Di động", "Công việc", "Nhà riêng", "Khác")
+private val AVAILABLE_LABELS = PhoneLabel.ALL_LABELS
 
 private data class PhoneDraft(
     val id: Long = 0,
@@ -48,7 +50,7 @@ private data class PhoneDraft(
 @Composable
 fun ContactFormScreen(
     contactId: Long? = null,
-    viewModel: ContactViewModel,
+    viewModel: ContactFormViewModel,
     onBackClick: () -> Unit,
     onSaveSuccess: () -> Unit
 ) {
@@ -66,7 +68,6 @@ fun ContactFormScreen(
     LaunchedEffect(contactId) {
         if (contactId != null) {
             val contact = viewModel.getContactByIdSync(contactId)
-                ?: viewModel.getContactById(contactId)
             existingContact = contact
             if (contact != null && !isInitialized) {
                 name = contact.name
@@ -77,12 +78,12 @@ fun ContactFormScreen(
                         PhoneDraft(id = it.id, number = it.number, label = it.label, isPrimary = it.isPrimary)
                     })
                 } else {
-                    phoneList.add(PhoneDraft(number = "", label = "Di động", isPrimary = true))
+                    phoneList.add(PhoneDraft(number = "", label = PhoneLabel.DEFAULT.displayName, isPrimary = true))
                 }
                 isInitialized = true
             }
         } else if (!isInitialized) {
-            phoneList.add(PhoneDraft(number = "", label = "Di động", isPrimary = true))
+            phoneList.add(PhoneDraft(number = "", label = PhoneLabel.DEFAULT.displayName, isPrimary = true))
             isInitialized = true
         }
     }
@@ -122,8 +123,8 @@ fun ContactFormScreen(
             } else {
                 viewModel.addContact(
                     name = trimmedName,
-                    email = email.trim().ifEmpty { null },
-                    phoneNumbers = finalPhoneItems
+                    phoneNumbers = finalPhoneItems,
+                    email = email.trim().ifEmpty { null }
                 ) {
                     onSaveSuccess()
                 }
@@ -223,15 +224,7 @@ fun ContactFormScreen(
                         },
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = Color.White,
-                            unfocusedContainerColor = Color.White,
-                            focusedBorderColor = PrimaryBlue,
-                            unfocusedBorderColor = InputBorder,
-                            cursorColor = PrimaryBlue,
-                            focusedTextColor = TextPrimary,
-                            unfocusedTextColor = TextPrimary
-                        ),
+                        colors = appTextFieldColors(),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -253,15 +246,7 @@ fun ContactFormScreen(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = Color.White,
-                            unfocusedContainerColor = Color.White,
-                            focusedBorderColor = PrimaryBlue,
-                            unfocusedBorderColor = InputBorder,
-                            cursorColor = PrimaryBlue,
-                            focusedTextColor = TextPrimary,
-                            unfocusedTextColor = TextPrimary
-                        ),
+                        colors = appTextFieldColors(),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -284,7 +269,7 @@ fun ContactFormScreen(
 
                         TextButton(
                             onClick = {
-                                phoneList.add(PhoneDraft(number = "", label = "Di động", isPrimary = false))
+                                phoneList.add(PhoneDraft(number = "", label = PhoneLabel.DEFAULT.displayName, isPrimary = false))
                             }
                         ) {
                             Icon(
@@ -487,15 +472,7 @@ private fun PhoneInputItem(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                 singleLine = true,
                 shape = RoundedCornerShape(10.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = Color.White,
-                    unfocusedContainerColor = Color.White,
-                    focusedBorderColor = PrimaryBlue,
-                    unfocusedBorderColor = InputBorder,
-                    cursorColor = PrimaryBlue,
-                    focusedTextColor = TextPrimary,
-                    unfocusedTextColor = TextPrimary
-                ),
+                colors = appTextFieldColors(),
                 modifier = Modifier.fillMaxWidth()
             )
         }

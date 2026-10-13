@@ -31,12 +31,12 @@ import com.contactsapp.util.PermissionUtils
 import com.contactsapp.util.makePhoneCall
 import com.contactsapp.view.components.ContactList
 import com.contactsapp.view.components.ContactSearchBar
-import com.contactsapp.viewmodel.ContactViewModel
+import com.contactsapp.viewmodel.ContactListViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ContactListScreen(
-    viewModel: ContactViewModel,
+    viewModel: ContactListViewModel,
     onContactClick: (Contact) -> Unit,
     onAddClick: () -> Unit
 ) {

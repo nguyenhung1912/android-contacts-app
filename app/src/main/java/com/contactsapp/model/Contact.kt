@@ -11,7 +11,7 @@ enum class SyncStatus {
 data class PhoneNumberItem(
     val id: Long = 0,
     val number: String,
-    val label: String = "Di động",
+    val label: String = PhoneLabel.DEFAULT.displayName,
     val isPrimary: Boolean = false
 )
 

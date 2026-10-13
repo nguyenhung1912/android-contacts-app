@@ -6,6 +6,7 @@ import com.contactsapp.data.local.entity.PhoneNumberEntity
 import com.contactsapp.data.local.relation.ContactWithPhoneNumbers
 import com.contactsapp.model.Contact
 import com.contactsapp.model.PhoneNumberItem
+import com.contactsapp.model.SyncStatus
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -220,7 +221,7 @@ class ContactRepositoryTest {
             contactId = id,
             systemContactId = 777L,
             systemRawContactId = 888L,
-            syncStatus = "SYNCED"
+            syncStatus = SyncStatus.SYNCED
         )
 
         // Test đồng bộ tất cả

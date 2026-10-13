@@ -60,25 +60,23 @@ class ContactSyncRepositoryImpl(
                     deletedCount++
                 }
 
-                // Sau khi đã xóa trên hệ thống, đọc lại danh sách hệ thống và lọc Room còn hiệu lực
+                // Đọc danh bạ hệ thống sau khi đã dọn dẹp các bản ghi PENDING_DELETE
                 val systemContacts = systemContactDataSource.readAllSystemContacts()
-                val activeRoomContacts = roomContacts.filter { it.syncStatus != SyncStatus.PENDING_DELETE }
 
-                // Tạo map tra cứu nhanh
-                val systemContactsById = systemContacts
-                    .filter { it.systemContactId != null }
-                    .associateBy { it.systemContactId!! }
-
+                // Cập nhật lại snapshot liên hệ từ Room sau khi xóa
+                val activeRoomContacts = contactRepository.getAllContactsSync().filter { it.syncStatus != SyncStatus.PENDING_DELETE }
                 val roomContactsBySystemId = activeRoomContacts
                     .filter { it.systemContactId != null }
                     .associateBy { it.systemContactId!! }
+                    .toMutableMap()
 
-                // Danh sách các liên hệ trong Room chưa được gắn ID hệ thống
                 val unlinkedRoomContacts = activeRoomContacts
                     .filter { it.systemContactId == null }
                     .toMutableList()
 
-                // Chiều 1: Xử lý danh bạ từ Hệ thống -> Room
+                val systemContactsById = systemContacts.associateBy { it.systemContactId ?: 0L }
+
+                // Chiều 1: Hệ thống -> Room
                 for (sysContact in systemContacts) {
                     val sysId = sysContact.systemContactId ?: continue
                     val matchedRoomContact = roomContactsBySystemId[sysId]
@@ -89,10 +87,10 @@ class ContactSyncRepositoryImpl(
                             // Room có thay đổi offline cần đẩy lên Hệ thống
                             val success = systemContactDataSource.updateSystemContact(matchedRoomContact)
                             if (success) {
-                                contactRepository.updateSyncStatus(matchedRoomContact.id, SyncStatus.SYNCED.name)
+                                contactRepository.updateSyncStatus(matchedRoomContact.id, SyncStatus.SYNCED)
                                 updatedCount++
                             }
-                        } else if (isContentDifferent(matchedRoomContact, sysContact)) {
+                        } else if (ContactMatcher.isContentDifferent(matchedRoomContact, sysContact)) {
                             // Dữ liệu ngoài hệ thống mới hơn hoặc bị sửa bên ngoài
                             val updated = matchedRoomContact.copy(
                                 name = sysContact.name,
@@ -105,17 +103,17 @@ class ContactSyncRepositoryImpl(
                             contactRepository.updateContact(updated)
                             updatedCount++
                         } else if (matchedRoomContact.syncStatus != SyncStatus.SYNCED) {
-                            contactRepository.updateSyncStatus(matchedRoomContact.id, SyncStatus.SYNCED.name)
+                            contactRepository.updateSyncStatus(matchedRoomContact.id, SyncStatus.SYNCED)
                         }
                     } else {
                         // Chưa khớp theo systemContactId, thử đối soát với danh sách Room chưa liên kết
                         val unlinkedMatchIndex = unlinkedRoomContacts.indexOfFirst { unlinked ->
-                            isMatchByPhoneOrName(unlinked, sysContact)
+                            ContactMatcher.isMatchByPhoneOrName(unlinked, sysContact)
                         }
 
                         if (unlinkedMatchIndex >= 0) {
                             val unlinkedMatch = unlinkedRoomContacts.removeAt(unlinkedMatchIndex)
-                            val isDiff = isContentDifferent(unlinkedMatch, sysContact)
+                            val isDiff = ContactMatcher.isContentDifferent(unlinkedMatch, sysContact)
                             val updated = unlinkedMatch.copy(
                                 name = sysContact.name,
                                 email = sysContact.email,
@@ -151,7 +149,7 @@ class ContactSyncRepositoryImpl(
                             contactId = unlinked.id,
                             systemContactId = newSysId,
                             systemRawContactId = newSysRawId,
-                            syncStatus = SyncStatus.SYNCED.name
+                            syncStatus = SyncStatus.SYNCED
                         )
                         exportedCount++
                     }
@@ -168,7 +166,7 @@ class ContactSyncRepositoryImpl(
                                     contactId = roomContact.id,
                                     systemContactId = ids.first,
                                     systemRawContactId = ids.second,
-                                    syncStatus = SyncStatus.SYNCED.name
+                                    syncStatus = SyncStatus.SYNCED
                                 )
                                 exportedCount++
                             }
@@ -230,7 +228,7 @@ class ContactSyncRepositoryImpl(
             contactRepository.updateContact(contact)
 
             if (!systemContactDataSource.hasPermissions()) {
-                contactRepository.updateSyncStatus(contact.id, SyncStatus.PENDING_UPDATE.name)
+                contactRepository.updateSyncStatus(contact.id, SyncStatus.PENDING_UPDATE)
                 return@withLock false
             }
 
@@ -244,11 +242,11 @@ class ContactSyncRepositoryImpl(
                             contact.id,
                             ids.first,
                             ids.second,
-                            SyncStatus.SYNCED.name
+                            SyncStatus.SYNCED
                         )
                         true
                     } else {
-                        contactRepository.updateSyncStatus(contact.id, SyncStatus.PENDING_INSERT.name)
+                        contactRepository.updateSyncStatus(contact.id, SyncStatus.PENDING_INSERT)
                         false
                     }
                 } finally {
@@ -261,9 +259,9 @@ class ContactSyncRepositoryImpl(
                 val success = systemContactDataSource.updateSystemContact(contact)
                 if (success) {
                     lastSelfWriteTime = System.currentTimeMillis()
-                    contactRepository.updateSyncStatus(contact.id, SyncStatus.SYNCED.name)
+                    contactRepository.updateSyncStatus(contact.id, SyncStatus.SYNCED)
                 } else {
-                    contactRepository.updateSyncStatus(contact.id, SyncStatus.PENDING_UPDATE.name)
+                    contactRepository.updateSyncStatus(contact.id, SyncStatus.PENDING_UPDATE)
                 }
                 success
             } finally {
@@ -275,7 +273,7 @@ class ContactSyncRepositoryImpl(
     override suspend fun syncDeleteToSystem(contact: Contact): Boolean = withContext(ioDispatcher) {
         syncMutex.withLock {
             if (!systemContactDataSource.hasPermissions()) {
-                contactRepository.updateSyncStatus(contact.id, SyncStatus.PENDING_DELETE.name)
+                contactRepository.updateSyncStatus(contact.id, SyncStatus.PENDING_DELETE)
                 return@withLock false
             }
 
@@ -320,35 +318,5 @@ class ContactSyncRepositoryImpl(
         } catch (_: Exception) {
             // Không làm gián đoạn khi chạy trong môi trường không hỗ trợ ContentResolver
         }
-    }
-
-
-    private fun isMatchByPhoneOrName(room: Contact, sys: Contact): Boolean {
-        val sysPhones = sys.phoneNumbers.map { cleanPhone(it.number) }.filter { it.isNotBlank() }
-        val roomPhones = room.phoneNumbers.map { cleanPhone(it.number) }.filter { it.isNotBlank() }
-
-        if (sysPhones.isNotEmpty() && roomPhones.any { it in sysPhones }) {
-            return true
-        }
-
-        val nameMatches = room.name.trim().equals(sys.name.trim(), ignoreCase = true)
-        val emailMatches = !room.email.isNullOrBlank() && room.email.trim().equals(sys.email?.trim(), ignoreCase = true)
-        return nameMatches && emailMatches
-    }
-
-    private fun isContentDifferent(c1: Contact, c2: Contact): Boolean {
-        if (c1.name.trim() != c2.name.trim()) return true
-        val e1 = c1.email?.trim() ?: ""
-        val e2 = c2.email?.trim() ?: ""
-        if (e1 != e2) return true
-        if (c1.phoneNumbers.size != c2.phoneNumbers.size) return true
-
-        val p1 = c1.phoneNumbers.map { cleanPhone(it.number) to it.label.trim() }.toSet()
-        val p2 = c2.phoneNumbers.map { cleanPhone(it.number) to it.label.trim() }.toSet()
-        return p1 != p2
-    }
-
-    private fun cleanPhone(number: String): String {
-        return number.replace("[^0-9+]".toRegex(), "")
     }
 }

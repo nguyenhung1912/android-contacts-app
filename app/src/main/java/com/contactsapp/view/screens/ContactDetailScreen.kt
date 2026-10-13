@@ -1,7 +1,5 @@
 package com.contactsapp.view.screens
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -42,16 +40,17 @@ import androidx.compose.ui.unit.sp
 import com.contactsapp.model.Contact
 import com.contactsapp.model.PhoneNumberItem
 import com.contactsapp.ui.theme.*
+import com.contactsapp.util.copyToClipboard
 import com.contactsapp.util.makePhoneCall
 import com.contactsapp.view.components.ContactAvatar
 import com.contactsapp.view.components.ContactDialog
-import com.contactsapp.viewmodel.ContactViewModel
+import com.contactsapp.viewmodel.ContactDetailViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ContactDetailScreen(
     contactId: Long,
-    viewModel: ContactViewModel,
+    viewModel: ContactDetailViewModel,
     onBackClick: () -> Unit,
     onEditClick: (Contact) -> Unit,
     onDeleteSuccess: () -> Unit = onBackClick
@@ -59,7 +58,7 @@ fun ContactDetailScreen(
     val context = LocalContext.current
     // Quan sát Contact từ Flow để UI tự động cập nhật khi CSDL thay đổi
     val contactFlow = remember(contactId) { viewModel.getContactStreamById(contactId) }
-    val contact by contactFlow.collectAsState(initial = viewModel.getContactById(contactId))
+    val contact by contactFlow.collectAsState(initial = null)
 
     var overflowMenuExpanded by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
@@ -291,9 +290,7 @@ fun ContactDetailScreen(
                             item = phoneItem,
                             onCallClick = { makePhoneCall(context, phoneItem.number) },
                             onCopyClick = {
-                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                val clip = ClipData.newPlainText("Phone Number", phoneItem.number)
-                                clipboard.setPrimaryClip(clip)
+                                copyToClipboard(context, "Số điện thoại", phoneItem.number)
                                 Toast.makeText(context, "Đã sao chép ${phoneItem.number}", Toast.LENGTH_SHORT).show()
                             }
                         )
@@ -315,9 +312,7 @@ fun ContactDetailScreen(
                                     }
                                 },
                                 onCopyClick = {
-                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                    val clip = ClipData.newPlainText("Email", currentContact.email)
-                                    clipboard.setPrimaryClip(clip)
+                                    copyToClipboard(context, "Email", currentContact.email)
                                     Toast.makeText(context, "Đã sao chép Email", Toast.LENGTH_SHORT).show()
                                 }
                             )
@@ -434,10 +429,20 @@ fun ContactDetailScreen(
 }
 
 @Composable
-private fun PhoneDetailCard(
-    item: PhoneNumberItem,
-    onCallClick: () -> Unit,
-    onCopyClick: () -> Unit
+private fun ContactDetailInfoCard(
+    leadingIcon: androidx.compose.ui.graphics.vector.ImageVector,
+    leadingIconTint: Color = PrimaryBlue,
+    leadingIconBg: Color = PrimaryBlueLight,
+    label: String,
+    value: String,
+    isPrimary: Boolean = false,
+    highlightBorder: Boolean = false,
+    onCopyClick: () -> Unit,
+    actionIcon: androidx.compose.ui.graphics.vector.ImageVector,
+    actionTint: Color,
+    actionBg: Color,
+    actionContentDescription: String,
+    onActionClick: () -> Unit
 ) {
     Box(
         modifier = Modifier
@@ -445,7 +450,7 @@ private fun PhoneDetailCard(
             .clip(RoundedCornerShape(16.dp))
             .background(CardBg)
             .border(
-                BorderStroke(1.dp, if (item.isPrimary) PrimaryBlue.copy(alpha = 0.35f) else CardBorder),
+                BorderStroke(1.dp, if (highlightBorder) PrimaryBlue.copy(alpha = 0.35f) else CardBorder),
                 shape = RoundedCornerShape(16.dp)
             )
             .padding(14.dp)
@@ -458,13 +463,13 @@ private fun PhoneDetailCard(
                 modifier = Modifier
                     .size(42.dp)
                     .clip(CircleShape)
-                    .background(PrimaryBlueLight),
+                    .background(leadingIconBg),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Default.Phone,
+                    imageVector = leadingIcon,
                     contentDescription = null,
-                    tint = PrimaryBlue,
+                    tint = leadingIconTint,
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -474,12 +479,12 @@ private fun PhoneDetailCard(
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = item.label,
+                        text = label,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = TextSecondary
                     )
-                    if (item.isPrimary) {
+                    if (isPrimary) {
                         Spacer(modifier = Modifier.width(6.dp))
                         Box(
                             modifier = Modifier
@@ -508,7 +513,7 @@ private fun PhoneDetailCard(
 
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = item.number,
+                    text = value,
                     fontSize = 16.5.sp,
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary
@@ -528,14 +533,14 @@ private fun PhoneDetailCard(
                 modifier = Modifier
                     .size(36.dp)
                     .clip(CircleShape)
-                    .background(CallGreenBg)
-                    .clickable { onCallClick() },
+                    .background(actionBg)
+                    .clickable { onActionClick() },
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Default.Phone,
-                    contentDescription = "Gọi ngay",
-                    tint = CallGreen,
+                    imageVector = actionIcon,
+                    contentDescription = actionContentDescription,
+                    tint = actionTint,
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -544,82 +549,43 @@ private fun PhoneDetailCard(
 }
 
 @Composable
+private fun PhoneDetailCard(
+    item: PhoneNumberItem,
+    onCallClick: () -> Unit,
+    onCopyClick: () -> Unit
+) {
+    ContactDetailInfoCard(
+        leadingIcon = Icons.Default.Phone,
+        label = item.label,
+        value = item.number,
+        isPrimary = item.isPrimary,
+        highlightBorder = item.isPrimary,
+        onCopyClick = onCopyClick,
+        actionIcon = Icons.Default.Phone,
+        actionTint = CallGreen,
+        actionBg = CallGreenBg,
+        actionContentDescription = "Gọi ngay",
+        onActionClick = onCallClick
+    )
+}
+
+@Composable
 private fun EmailDetailCard(
     email: String,
     onSendEmailClick: () -> Unit,
     onCopyClick: () -> Unit
 ) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(CardBg)
-            .border(BorderStroke(1.dp, CardBorder), shape = RoundedCornerShape(16.dp))
-            .padding(14.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(42.dp)
-                    .clip(CircleShape)
-                    .background(PrimaryBlueLight),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Email,
-                    contentDescription = null,
-                    tint = PrimaryBlue,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-
-            Spacer(modifier = Modifier.width(14.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Email",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = TextSecondary
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = email,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = TextPrimary
-                )
-            }
-
-            IconButton(onClick = onCopyClick) {
-                Icon(
-                    imageVector = Icons.Default.ContentCopy,
-                    contentDescription = "Sao chép",
-                    tint = PrimaryBlue,
-                    modifier = Modifier.size(19.dp)
-                )
-            }
-
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(PrimaryBlueLight)
-                    .clickable { onSendEmailClick() },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Email,
-                    contentDescription = "Gửi email",
-                    tint = PrimaryBlue,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-        }
-    }
+    ContactDetailInfoCard(
+        leadingIcon = Icons.Default.Email,
+        label = "Email",
+        value = email,
+        onCopyClick = onCopyClick,
+        actionIcon = Icons.Default.Email,
+        actionTint = PrimaryBlue,
+        actionBg = PrimaryBlueLight,
+        actionContentDescription = "Gửi email",
+        onActionClick = onSendEmailClick
+    )
 }
 
 private data class SyncBadge(

@@ -4,10 +4,10 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.contactsapp.model.Contact
 import com.contactsapp.view.screens.ContactListScreen
-import com.contactsapp.viewmodel.ContactViewModel
+import com.contactsapp.viewmodel.ContactListViewModel
 
 fun NavGraphBuilder.contactListScreen(
-    viewModel: ContactViewModel,
+    viewModel: ContactListViewModel,
     onContactClick: (Contact) -> Unit,
     onAddClick: () -> Unit
 ) {

@@ -57,15 +57,15 @@ class ContactRepositoryImpl(
         contactId: Long,
         systemContactId: Long,
         systemRawContactId: Long?,
-        syncStatus: String
+        syncStatus: com.contactsapp.model.SyncStatus
     ) = withContext(ioDispatcher) {
-        contactDao.updateSystemIds(contactId, systemContactId, systemRawContactId, syncStatus)
+        contactDao.updateSystemIds(contactId, systemContactId, systemRawContactId, syncStatus.name)
     }
 
     override suspend fun updateSyncStatus(
         contactId: Long,
-        syncStatus: String
+        syncStatus: com.contactsapp.model.SyncStatus
     ) = withContext(ioDispatcher) {
-        contactDao.updateSyncStatus(contactId, syncStatus)
+        contactDao.updateSyncStatus(contactId, syncStatus.name)
     }
 }
