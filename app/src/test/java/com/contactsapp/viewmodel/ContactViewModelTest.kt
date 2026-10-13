@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -233,5 +234,34 @@ class ContactViewModelTest {
         val event = viewModel.uiEvent.value
         assertTrue(event is ContactUiEvent.ShowToast)
         assertEquals("Đã xóa \"Người cần xóa\"", (event as ContactUiEvent.ShowToast).message)
+    }
+
+    @Test
+    fun syncContacts_invokesSyncRepository_andTriggersUiEvent() = runTest(testDispatcher) {
+        val fakeSyncRepo = object : com.contactsapp.data.sync.ContactSyncRepository {
+            val _syncing = MutableStateFlow(false)
+            override val isSyncing: StateFlow<Boolean> = _syncing
+            override val lastSyncTime: StateFlow<Long?> = MutableStateFlow(null)
+
+            override suspend fun syncAll(): com.contactsapp.data.sync.SyncResult {
+                return com.contactsapp.data.sync.SyncResult.Success(importedCount = 2, exportedCount = 1, updatedCount = 0, deletedCount = 0)
+            }
+            override suspend fun syncInsertToSystem(contact: Contact): Contact = contact
+            override suspend fun syncUpdateToSystem(contact: Contact): Boolean = true
+            override suspend fun syncDeleteToSystem(contact: Contact): Boolean = true
+            override fun startObservingSystemContacts() {}
+            override fun stopObservingSystemContacts() {}
+        }
+
+        val syncViewModel = ContactViewModel(fakeRepository, fakeSyncRepo)
+        var callbackInvoked = false
+        syncViewModel.syncContacts { callbackInvoked = true }
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertTrue(callbackInvoked)
+        val event = syncViewModel.uiEvent.value
+        assertNotNull(event)
+        assertTrue(event is ContactUiEvent.ShowToast)
+        assertTrue((event as ContactUiEvent.ShowToast).message.contains("+2 nhập"))
     }
 }

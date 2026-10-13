@@ -7,6 +7,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.asLiveData
 import androidx.lifecycle.viewModelScope
 import com.contactsapp.data.repository.ContactRepository
+import com.contactsapp.data.sync.ContactSyncRepository
+import com.contactsapp.data.sync.SyncResult
 import com.contactsapp.model.Contact
 import com.contactsapp.model.PhoneNumberItem
 import kotlinx.coroutines.flow.*
@@ -23,13 +25,9 @@ sealed interface ContactUiEvent {
     data class ShowToast(val message: String) : ContactUiEvent
 }
 
-/**
- * ViewModel quản lý UI State, sử dụng đồng thời:
- * - Kotlin Flow (StateFlow, combine): Cho reactive stream từ Room CSDL, bộ lọc tìm kiếm & sắp xếp.
- * - LiveData (asLiveData, MutableLiveData): Để quan sát trạng thái / UI events theo đúng yêu cầu bài toán.
- */
 class ContactViewModel(
-    private val repository: ContactRepository
+    private val repository: ContactRepository,
+    private val syncRepository: ContactSyncRepository? = null
 ) : ViewModel() {
 
     private val collator: Collator = Collator.getInstance(Locale.forLanguageTag("vi-VN")).apply {
@@ -42,11 +40,13 @@ class ContactViewModel(
     private val _sortOrder = MutableStateFlow(SortOrder.ASCENDING)
     val sortOrder: StateFlow<SortOrder> = _sortOrder.asStateFlow()
 
-    // 1. Sử dụng LiveData cho các UI Single Events (Toast thông báo, kết quả thao tác CSDL)
+    val isSyncing: StateFlow<Boolean> = syncRepository?.isSyncing ?: MutableStateFlow(false).asStateFlow()
+
+    // Sử dụng LiveData cho các UI Single Events (Toast thông báo, kết quả thao tác CSDL)
     private val _uiEvent = MutableLiveData<ContactUiEvent?>()
     val uiEvent: LiveData<ContactUiEvent?> = _uiEvent
 
-    // 2. Sử dụng Kotlin Flow để quan sát luồng dữ liệu thay đổi realtime từ Room Database
+    // Sử dụng Kotlin Flow để quan sát luồng dữ liệu thay đổi realtime từ Room Database
     val contacts: StateFlow<List<Contact>> = repository.getContactsStream()
         .stateIn(
             scope = viewModelScope,
@@ -78,7 +78,7 @@ class ContactViewModel(
         initialValue = emptyList()
     )
 
-    // 3. Sử dụng LiveData quan sát danh sách liên hệ để chứng minh kết hợp LiveData & Flow
+    // Sử dụng LiveData quan sát danh sách liên hệ để chứng minh kết hợp LiveData & Flow
     val contactsLiveData: LiveData<List<Contact>> = filteredContacts.asLiveData(viewModelScope.coroutineContext)
 
     fun updateSearchQuery(query: String) {
@@ -97,6 +97,31 @@ class ContactViewModel(
         _uiEvent.value = null
     }
 
+    fun syncContacts(onComplete: ((SyncResult) -> Unit)? = null) {
+        if (syncRepository == null) return
+        viewModelScope.launch {
+            val result = syncRepository.syncAll()
+            when (result) {
+                is SyncResult.Success -> {
+                    val total = result.importedCount + result.exportedCount + result.updatedCount + result.deletedCount
+                    val msg = if (total > 0) {
+                        "Đã đồng bộ (+${result.importedCount} nhập, +${result.exportedCount} xuất, ${result.updatedCount} sửa, ${result.deletedCount} xóa)"
+                    } else {
+                        "Danh bạ đã đồng bộ mới nhất"
+                    }
+                    _uiEvent.value = ContactUiEvent.ShowToast(msg)
+                }
+                is SyncResult.PermissionRequired -> {
+                    _uiEvent.value = ContactUiEvent.ShowToast("Cần cấp quyền danh bạ để đồng bộ")
+                }
+                is SyncResult.Error -> {
+                    _uiEvent.value = ContactUiEvent.ShowToast("Lỗi đồng bộ: ${result.message}")
+                }
+            }
+            onComplete?.invoke(result)
+        }
+    }
+
     fun addContact(
         name: String,
         phoneNumbers: List<PhoneNumberItem>,
@@ -111,7 +136,11 @@ class ContactViewModel(
                 avatarColor = avatarColor,
                 phoneNumbers = phoneNumbers
             )
-            repository.insertContact(contact)
+            if (syncRepository != null) {
+                syncRepository.syncInsertToSystem(contact)
+            } else {
+                repository.insertContact(contact)
+            }
             _uiEvent.value = ContactUiEvent.ShowToast("Đã thêm liên hệ \"$name\"")
             onSuccess?.invoke()
         }
@@ -122,7 +151,11 @@ class ContactViewModel(
         onSuccess: (() -> Unit)? = null
     ) {
         viewModelScope.launch {
-            repository.updateContact(contact)
+            if (syncRepository != null) {
+                syncRepository.syncUpdateToSystem(contact)
+            } else {
+                repository.updateContact(contact)
+            }
             _uiEvent.value = ContactUiEvent.ShowToast("Đã cập nhật liên hệ \"${contact.name}\"")
             onSuccess?.invoke()
         }
@@ -130,7 +163,11 @@ class ContactViewModel(
 
     fun deleteContact(contact: Contact) {
         viewModelScope.launch {
-            repository.deleteContact(contact.id)
+            if (syncRepository != null) {
+                syncRepository.syncDeleteToSystem(contact)
+            } else {
+                repository.deleteContact(contact.id)
+            }
             _uiEvent.value = ContactUiEvent.ShowToast("Đã xóa \"${contact.name}\"")
         }
     }
@@ -152,17 +189,14 @@ class ContactViewModel(
     }
 }
 
-/**
- * Factory khởi tạo ContactViewModel với Dependency Injection ContactRepository.
- * Tuân thủ Dependency Inversion Principle (DIP).
- */
 class ContactViewModelFactory(
-    private val repository: ContactRepository
+    private val repository: ContactRepository,
+    private val syncRepository: ContactSyncRepository? = null
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(ContactViewModel::class.java)) {
-            return ContactViewModel(repository) as T
+            return ContactViewModel(repository, syncRepository) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
     }

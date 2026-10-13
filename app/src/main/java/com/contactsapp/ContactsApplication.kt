@@ -19,7 +19,18 @@ class ContactsApplication : Application() {
         com.contactsapp.data.system.SystemContactDataSourceImpl(this)
     }
 
+    val syncRepository: com.contactsapp.data.sync.ContactSyncRepository by lazy {
+        com.contactsapp.data.sync.ContactSyncRepositoryImpl(
+            context = this,
+            contactRepository = contactRepository,
+            systemContactDataSource = systemContactDataSource
+        )
+    }
+
     override fun onCreate() {
         super.onCreate()
+        if (com.contactsapp.util.PermissionUtils.hasContactsPermissions(this)) {
+            syncRepository.startObservingSystemContacts()
+        }
     }
 }

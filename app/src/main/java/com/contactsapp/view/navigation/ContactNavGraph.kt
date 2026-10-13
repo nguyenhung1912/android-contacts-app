@@ -31,7 +31,10 @@ fun ContactNavGraph(
     val context = LocalContext.current
     val app = context.applicationContext as ContactsApplication
     val viewModel: ContactViewModel = viewModel(
-        factory = ContactViewModelFactory(app.contactRepository)
+        factory = ContactViewModelFactory(
+            repository = app.contactRepository,
+            syncRepository = app.syncRepository
+        )
     )
 
     // Quan sát LiveData thông báo sự kiện UI (ShowToast) qua observeAsState()
