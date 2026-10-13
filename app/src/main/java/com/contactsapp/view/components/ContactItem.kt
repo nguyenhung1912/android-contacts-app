@@ -18,8 +18,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.remember
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -31,9 +29,7 @@ fun ContactItem(
     contact: Contact,
     onContactClick: () -> Unit,
     onCallClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    onEditClick: () -> Unit = {},
-    onDeleteClick: () -> Unit = {}
+    modifier: Modifier = Modifier
 ) {
     Box(
         modifier = modifier

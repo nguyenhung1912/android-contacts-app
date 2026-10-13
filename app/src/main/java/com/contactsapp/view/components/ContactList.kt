@@ -24,8 +24,6 @@ fun ContactList(
     contacts: List<Contact>,
     onContactClick: (Contact) -> Unit,
     onCallClick: (Contact) -> Unit,
-    onEditClick: (Contact) -> Unit,
-    onDeleteClick: (Contact) -> Unit,
     modifier: Modifier = Modifier
 ) {
     if (contacts.isEmpty()) {
@@ -75,9 +73,7 @@ fun ContactList(
                 ContactItem(
                     contact = contact,
                     onContactClick = { onContactClick(contact) },
-                    onCallClick = { onCallClick(contact) },
-                    onEditClick = { onEditClick(contact) },
-                    onDeleteClick = { onDeleteClick(contact) }
+                    onCallClick = { onCallClick(contact) }
                 )
             }
         }

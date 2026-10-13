@@ -142,12 +142,6 @@ fun ContactListScreen(
                     },
                     onCallClick = { contact ->
                         makePhoneCall(context, contact.phoneNumber)
-                    },
-                    onEditClick = { contact ->
-                        onEditClick(contact)
-                    },
-                    onDeleteClick = { contact ->
-                        contactToDelete = contact
                     }
                 )
             }

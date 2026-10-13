@@ -117,16 +117,6 @@ class ContactViewModel(
         }
     }
 
-    // Overload tương thích ngược
-    fun addContact(name: String, phoneNumber: String) {
-        addContact(
-            name = name,
-            phoneNumbers = listOf(
-                PhoneNumberItem(number = phoneNumber, label = "Di động", isPrimary = true)
-            )
-        )
-    }
-
     fun updateContact(
         contact: Contact,
         onSuccess: (() -> Unit)? = null
@@ -138,35 +128,10 @@ class ContactViewModel(
         }
     }
 
-    // Overload tương thích ngược
-    fun updateContact(id: Long, name: String, phoneNumber: String) {
-        val existing = getContactById(id)
-        val updated = Contact(
-            id = id,
-            name = name,
-            email = existing?.email,
-            avatarColor = existing?.avatarColor ?: 0xFF2563EB,
-            phoneNumbers = listOf(
-                PhoneNumberItem(number = phoneNumber, label = "Di động", isPrimary = true)
-            )
-        )
-        updateContact(updated)
-    }
-
-    fun updateContact(id: Int, name: String, phoneNumber: String) {
-        updateContact(id.toLong(), name, phoneNumber)
-    }
-
     fun deleteContact(contact: Contact) {
         viewModelScope.launch {
             repository.deleteContact(contact.id)
             _uiEvent.value = ContactUiEvent.ShowToast("Đã xóa \"${contact.name}\"")
-        }
-    }
-
-    fun deleteContactById(id: Long) {
-        viewModelScope.launch {
-            repository.deleteContact(id)
         }
     }
 
@@ -180,10 +145,6 @@ class ContactViewModel(
     fun getContactById(id: Long): Contact? {
         return filteredContacts.value.find { it.id == id }
             ?: contacts.value.find { it.id == id }
-    }
-
-    fun getContactById(id: Int): Contact? {
-        return getContactById(id.toLong())
     }
 
     fun getContactStreamById(id: Long): Flow<Contact?> {
