@@ -15,6 +15,10 @@ class ContactsApplication : Application() {
         ContactRepositoryImpl(database.contactDao())
     }
 
+    val systemContactDataSource: com.contactsapp.data.system.SystemContactDataSource by lazy {
+        com.contactsapp.data.system.SystemContactDataSourceImpl(this)
+    }
+
     override fun onCreate() {
         super.onCreate()
     }
