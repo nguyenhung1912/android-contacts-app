@@ -99,4 +99,33 @@ class ContactFormViewModelTest {
         assertNotNull(found)
         assertEquals("Test Contact", found?.name)
     }
+
+    @Test
+    fun updateContact_preservesSystemContactIds_andSyncStatus() = runTest(testDispatcher) {
+        val linkedContact = Contact(
+            id = 20L,
+            name = "Trần Gốc",
+            email = "goc@test.com",
+            phoneNumbers = listOf(PhoneNumberItem(number = "0900112233")),
+            systemContactId = 9999L,
+            systemRawContactId = 8888L,
+            syncStatus = com.contactsapp.model.SyncStatus.SYNCED
+        )
+        fakeRepository.contactsFlow.value = listOf(linkedContact)
+
+        // Khi người dùng chỉnh sửa thông tin qua form, các ID hệ thống phải được giữ nguyên
+        val edited = linkedContact.copy(
+            name = "Trần Sau Khi Sửa",
+            email = "sua@test.com"
+        )
+        viewModel.updateContact(edited)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val saved = fakeRepository.contactsFlow.value.find { it.id == 20L }
+        assertNotNull(saved)
+        assertEquals("Trần Sau Khi Sửa", saved?.name)
+        assertEquals(9999L, saved?.systemContactId)
+        assertEquals(8888L, saved?.systemRawContactId)
+        assertEquals(1, fakeSyncRepository.updatedContacts.size)
+    }
 }

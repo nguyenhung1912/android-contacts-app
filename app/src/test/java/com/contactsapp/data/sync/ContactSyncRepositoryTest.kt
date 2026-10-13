@@ -1,6 +1,6 @@
 package com.contactsapp.data.sync
 
-import com.contactsapp.data.system.FakeSystemContactDataSource
+import com.contactsapp.fake.FakeSystemContactDataSource
 import com.contactsapp.model.Contact
 import com.contactsapp.model.PhoneNumberItem
 import com.contactsapp.model.SyncStatus
@@ -372,5 +372,84 @@ class ContactSyncRepositoryTest {
         val roomContacts = fakeContactRepo.getAllContactsSync()
         assertEquals(1, roomContacts.size)
         assertEquals(SyncStatus.SYNCED, roomContacts[0].syncStatus)
+    }
+
+    @Test
+    fun syncInsertToSystem_whenPermissionDenied_savesAsLocalOnlyInRoom() = runTest(testDispatcher) {
+        fakeSystemDataSource.permissionGranted = false
+
+        val newContact = Contact(
+            name = "Thêm Offline",
+            phoneNumbers = listOf(PhoneNumberItem(number = "0988001122", isPrimary = true))
+        )
+
+        val saved = syncRepository.syncInsertToSystem(newContact)
+
+        assertNull(saved.systemContactId)
+        assertNull(saved.systemRawContactId)
+        assertEquals(SyncStatus.LOCAL_ONLY, saved.syncStatus)
+
+        val roomContacts = fakeContactRepo.getAllContactsSync()
+        assertEquals(1, roomContacts.size)
+        assertEquals(SyncStatus.LOCAL_ONLY, roomContacts[0].syncStatus)
+        assertNull(roomContacts[0].systemContactId)
+    }
+
+    @Test
+    fun syncInsertToSystem_whenSystemInsertFails_savesAsPendingInsertInRoom() = runTest(testDispatcher) {
+        fakeSystemDataSource.shouldFailInsert = true
+
+        val newContact = Contact(
+            name = "Thêm Thất Bại Hệ Thống",
+            phoneNumbers = listOf(PhoneNumberItem(number = "0988001122", isPrimary = true))
+        )
+
+        val saved = syncRepository.syncInsertToSystem(newContact)
+
+        assertNull(saved.systemContactId)
+        assertEquals(SyncStatus.PENDING_INSERT, saved.syncStatus)
+
+        val roomContacts = fakeContactRepo.getAllContactsSync()
+        assertEquals(1, roomContacts.size)
+        assertEquals(SyncStatus.PENDING_INSERT, roomContacts[0].syncStatus)
+    }
+
+    @Test
+    fun syncAll_pushesPendingInsertsToSystem() = runTest(testDispatcher) {
+        fakeContactRepo.insertContact(
+            Contact(
+                name = "Liên hệ thêm offline",
+                phoneNumbers = listOf(PhoneNumberItem(number = "0988112233", isPrimary = true)),
+                syncStatus = SyncStatus.PENDING_INSERT
+            )
+        )
+
+        val result = syncRepository.syncAll()
+        assertTrue(result is SyncResult.Success)
+        val success = result as SyncResult.Success
+        assertEquals(1, success.exportedCount)
+
+        val sysContacts = fakeSystemDataSource.readAllSystemContacts()
+        assertEquals(1, sysContacts.size)
+        assertEquals("Liên hệ thêm offline", sysContacts[0].name)
+
+        val roomContacts = fakeContactRepo.getAllContactsSync()
+        assertEquals(1, roomContacts.size)
+        assertEquals(SyncStatus.SYNCED, roomContacts[0].syncStatus)
+        assertEquals(sysContacts[0].systemContactId, roomContacts[0].systemContactId)
+    }
+
+    @Test
+    fun syncOperations_runSequentiallyUnderMutex() = runTest(testDispatcher) {
+        val contact1 = Contact(name = "User 1", phoneNumbers = listOf(PhoneNumberItem(number = "0111")))
+        val contact2 = Contact(name = "User 2", phoneNumbers = listOf(PhoneNumberItem(number = "0222")))
+
+        syncRepository.syncInsertToSystem(contact1)
+        syncRepository.syncInsertToSystem(contact2)
+        val syncResult = syncRepository.syncAll()
+
+        assertTrue(syncResult is SyncResult.Success)
+        assertEquals(2, fakeContactRepo.getAllContactsSync().size)
+        assertEquals(2, fakeSystemDataSource.readAllSystemContacts().size)
     }
 }
