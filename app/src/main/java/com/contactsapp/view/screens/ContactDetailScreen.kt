@@ -231,6 +231,12 @@ fun ContactDetailScreen(
                                     color = Color(0xFFD97706),
                                     bg = Color(0xFFFEF3C7)
                                 )
+                                com.contactsapp.model.SyncStatus.PENDING_DELETE -> SyncBadge(
+                                    text = "Đang chờ xóa khỏi máy",
+                                    icon = Icons.Default.Refresh,
+                                    color = Color(0xFFEF4444),
+                                    bg = Color(0xFFFEE2E2)
+                                )
                                 com.contactsapp.model.SyncStatus.LOCAL_ONLY -> SyncBadge(
                                     text = "Chỉ lưu trong ứng dụng",
                                     icon = Icons.Default.Person,

@@ -142,7 +142,6 @@ class SystemContactDataSourceImpl(
                 id = 0L,
                 name = acc.displayName.ifBlank { "Không tên" },
                 email = acc.email,
-                avatarColor = 0xFF2563EB,
                 phoneNumbers = phones,
                 systemContactId = acc.contactId,
                 systemRawContactId = acc.rawContactId,

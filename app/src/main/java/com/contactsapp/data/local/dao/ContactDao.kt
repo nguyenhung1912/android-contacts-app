@@ -10,11 +10,11 @@ import kotlinx.coroutines.flow.Flow
 interface ContactDao {
 
     @Transaction
-    @Query("SELECT * FROM contacts ORDER BY name ASC")
+    @Query("SELECT * FROM contacts WHERE syncStatus != 'PENDING_DELETE' ORDER BY name ASC")
     fun getAllContactsWithPhones(): Flow<List<ContactWithPhoneNumbers>>
 
     @Transaction
-    @Query("SELECT * FROM contacts WHERE id = :contactId")
+    @Query("SELECT * FROM contacts WHERE id = :contactId AND syncStatus != 'PENDING_DELETE'")
     fun getContactWithPhonesById(contactId: Long): Flow<ContactWithPhoneNumbers?>
 
     @Transaction
@@ -25,8 +25,8 @@ interface ContactDao {
     @Query("""
         SELECT DISTINCT c.* FROM contacts c 
         LEFT JOIN phone_numbers p ON c.id = p.contactId 
-        WHERE c.name LIKE '%' || :query || '%' 
-           OR p.number LIKE '%' || :query || '%'
+        WHERE c.syncStatus != 'PENDING_DELETE' 
+          AND (c.name LIKE '%' || :query || '%' OR p.number LIKE '%' || :query || '%')
         ORDER BY c.name ASC
     """)
     fun searchContactsWithPhones(query: String): Flow<List<ContactWithPhoneNumbers>>

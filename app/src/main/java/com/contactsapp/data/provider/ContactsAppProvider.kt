@@ -94,7 +94,7 @@ open class ContactsAppProvider : ContentProvider() {
                         ContactsAppContract.Columns._ID -> row.add(contact.id)
                         ContactsAppContract.Columns.NAME -> row.add(contact.name)
                         ContactsAppContract.Columns.EMAIL -> row.add(contact.email)
-                        ContactsAppContract.Columns.AVATAR_COLOR -> row.add(contact.avatarColor)
+                        ContactsAppContract.Columns.AVATAR_COLOR -> row.add(null)
                         ContactsAppContract.Columns.PRIMARY_PHONE -> row.add(primaryPhone)
                         ContactsAppContract.Columns.PHONE_NUMBERS -> row.add(phonesFormatted)
                         ContactsAppContract.Columns.SYSTEM_CONTACT_ID -> row.add(contact.systemContactId)
@@ -139,7 +139,6 @@ open class ContactsAppProvider : ContentProvider() {
             val entity = ContactEntity(
                 name = name,
                 email = email,
-                avatarColor = avatarColor,
                 syncStatus = SyncStatus.PENDING_INSERT.name,
                 lastModified = System.currentTimeMillis()
             )

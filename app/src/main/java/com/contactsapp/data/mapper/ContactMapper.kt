@@ -17,12 +17,12 @@ fun ContactWithPhoneNumbers.toDomain(): Contact {
         id = contact.id,
         name = contact.name,
         email = contact.email,
-        avatarColor = contact.avatarColor,
         phoneNumbers = phoneNumbers.map { it.toDomain() },
         systemContactId = contact.systemContactId,
         systemRawContactId = contact.systemRawContactId,
         syncStatus = status,
-        lastModified = contact.lastModified
+        lastModified = contact.lastModified,
+        createdAt = contact.createdAt
     )
 }
 
@@ -40,11 +40,11 @@ fun Contact.toEntity(): ContactEntity {
         id = id,
         name = name,
         email = email,
-        avatarColor = avatarColor,
         systemContactId = systemContactId,
         systemRawContactId = systemRawContactId,
         syncStatus = syncStatus.name,
-        lastModified = lastModified
+        lastModified = lastModified,
+        createdAt = createdAt
     )
 }
 

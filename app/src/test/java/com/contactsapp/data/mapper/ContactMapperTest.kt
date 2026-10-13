@@ -16,11 +16,11 @@ class ContactMapperTest {
             id = 10L,
             name = "Trần Văn Bình",
             email = "binh.tran@test.com",
-            avatarColor = 0xFF123456,
             systemContactId = 555L,
             systemRawContactId = 666L,
             syncStatus = "SYNCED",
-            lastModified = 1700000000L
+            lastModified = 1700000000L,
+            createdAt = 1690000000L
         )
         val phoneEntities = listOf(
             PhoneNumberEntity(id = 1L, contactId = 10L, number = "0901112222", label = "Di động", isPrimary = true),
@@ -33,11 +33,11 @@ class ContactMapperTest {
         assertEquals(10L, domain.id)
         assertEquals("Trần Văn Bình", domain.name)
         assertEquals("binh.tran@test.com", domain.email)
-        assertEquals(0xFF123456, domain.avatarColor)
         assertEquals(555L, domain.systemContactId)
         assertEquals(666L, domain.systemRawContactId)
         assertEquals(com.contactsapp.model.SyncStatus.SYNCED, domain.syncStatus)
         assertEquals(1700000000L, domain.lastModified)
+        assertEquals(1690000000L, domain.createdAt)
         assertEquals(2, domain.phoneNumbers.size)
         assertEquals("0901112222", domain.phoneNumber) // Primary number
         assertEquals("Di động", domain.phoneNumbers[0].label)
@@ -52,7 +52,6 @@ class ContactMapperTest {
             id = 25L,
             name = "Lê Thị Mai",
             email = "mai.le@test.com",
-            avatarColor = 0xFFAABBCC,
             phoneNumbers = listOf(
                 PhoneNumberItem(id = 1L, number = "0912334455", label = "Nhà riêng", isPrimary = false),
                 PhoneNumberItem(id = 2L, number = "0987654321", label = "Di động", isPrimary = true)
@@ -60,18 +59,19 @@ class ContactMapperTest {
             systemContactId = 888L,
             systemRawContactId = 999L,
             syncStatus = com.contactsapp.model.SyncStatus.PENDING_UPDATE,
-            lastModified = 1710000000L
+            lastModified = 1710000000L,
+            createdAt = 1680000000L
         )
 
         val entity = domain.toEntity()
         assertEquals(25L, entity.id)
         assertEquals("Lê Thị Mai", entity.name)
         assertEquals("mai.le@test.com", entity.email)
-        assertEquals(0xFFAABBCC, entity.avatarColor)
         assertEquals(888L, entity.systemContactId)
         assertEquals(999L, entity.systemRawContactId)
         assertEquals("PENDING_UPDATE", entity.syncStatus)
         assertEquals(1710000000L, entity.lastModified)
+        assertEquals(1680000000L, entity.createdAt)
 
         val phoneEntities = domain.toPhoneEntities(contactId = 25L)
         assertEquals(2, phoneEntities.size)

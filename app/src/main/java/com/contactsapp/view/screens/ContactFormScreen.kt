@@ -123,7 +123,6 @@ fun ContactFormScreen(
                 viewModel.addContact(
                     name = trimmedName,
                     email = email.trim().ifEmpty { null },
-                    avatarColor = 0xFF2563EB,
                     phoneNumbers = finalPhoneItems
                 ) {
                     onSaveSuccess()

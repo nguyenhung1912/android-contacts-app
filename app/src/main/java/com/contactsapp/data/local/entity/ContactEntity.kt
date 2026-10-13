@@ -16,7 +16,6 @@ data class ContactEntity(
     val id: Long = 0,
     val name: String,
     val email: String? = null,
-    val avatarColor: Long = 0xFF2563EB,
     val systemContactId: Long? = null,
     val systemRawContactId: Long? = null,
     val syncStatus: String = "SYNCED",

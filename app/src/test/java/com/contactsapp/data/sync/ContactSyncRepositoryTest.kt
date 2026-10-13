@@ -293,4 +293,84 @@ class ContactSyncRepositoryTest {
         assertTrue(fakeContactRepo.getAllContactsSync().isEmpty())
         assertTrue(fakeSystemDataSource.readAllSystemContacts().isEmpty())
     }
+
+    @Test
+    fun syncDeleteToSystem_whenPermissionDenied_marksPendingDelete() = runTest(testDispatcher) {
+        val contact = Contact(
+            id = 1L,
+            name = "Xóa Offline",
+            phoneNumbers = listOf(PhoneNumberItem(number = "0911002200", isPrimary = true)),
+            systemContactId = 999L,
+            systemRawContactId = 888L,
+            syncStatus = SyncStatus.SYNCED
+        )
+        fakeContactRepo.insertContact(contact)
+        fakeSystemDataSource.permissionGranted = false
+
+        val result = syncRepository.syncDeleteToSystem(contact)
+        assertFalse(result)
+
+        // Contact still in Room but marked as PENDING_DELETE
+        val roomContacts = fakeContactRepo.getAllContactsSync()
+        assertEquals(1, roomContacts.size)
+        assertEquals(SyncStatus.PENDING_DELETE, roomContacts[0].syncStatus)
+    }
+
+    @Test
+    fun syncAll_processesPendingDeletesAndRemovesFromSystemAndRoom() = runTest(testDispatcher) {
+        val sysIds = fakeSystemDataSource.insertSystemContact(
+            Contact(
+                name = "Liên hệ chờ xóa",
+                phoneNumbers = listOf(PhoneNumberItem(number = "0944001122", isPrimary = true))
+            )
+        )!!
+
+        fakeContactRepo.insertContact(
+            Contact(
+                id = 50L,
+                name = "Liên hệ chờ xóa",
+                phoneNumbers = listOf(PhoneNumberItem(number = "0944001122", isPrimary = true)),
+                systemContactId = sysIds.first,
+                systemRawContactId = sysIds.second,
+                syncStatus = SyncStatus.PENDING_DELETE
+            )
+        )
+
+        val result = syncRepository.syncAll()
+        assertTrue(result is SyncResult.Success)
+        val success = result as SyncResult.Success
+        assertEquals(1, success.deletedCount)
+
+        assertTrue(fakeContactRepo.getAllContactsSync().isEmpty())
+        assertTrue(fakeSystemDataSource.readAllSystemContacts().isEmpty())
+    }
+
+    @Test
+    fun syncAll_whenPendingUpdateDeletedOutside_reExportsToSystem() = runTest(testDispatcher) {
+        fakeContactRepo.insertContact(
+            Contact(
+                id = 60L,
+                name = "Sửa offline nhưng bị xóa bên ngoài",
+                phoneNumbers = listOf(PhoneNumberItem(number = "0955667788", isPrimary = true)),
+                systemContactId = 1234L,
+                systemRawContactId = 5678L,
+                syncStatus = SyncStatus.PENDING_UPDATE
+            )
+        )
+
+        // Bên ngoài hệ thống không có ID 1234 (đã bị xóa ngoài máy)
+        val result = syncRepository.syncAll()
+        assertTrue(result is SyncResult.Success)
+        val success = result as SyncResult.Success
+        assertEquals(1, success.exportedCount)
+
+        // Kiểm tra hệ thống nhận lại contact và Room được đánh dấu SYNCED
+        val sysContacts = fakeSystemDataSource.readAllSystemContacts()
+        assertEquals(1, sysContacts.size)
+        assertEquals("Sửa offline nhưng bị xóa bên ngoài", sysContacts[0].name)
+
+        val roomContacts = fakeContactRepo.getAllContactsSync()
+        assertEquals(1, roomContacts.size)
+        assertEquals(SyncStatus.SYNCED, roomContacts[0].syncStatus)
+    }
 }

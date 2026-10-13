@@ -126,14 +126,12 @@ class ContactViewModel(
         name: String,
         phoneNumbers: List<PhoneNumberItem>,
         email: String? = null,
-        avatarColor: Long = 0xFF2563EB,
         onSuccess: (() -> Unit)? = null
     ) {
         viewModelScope.launch {
             val contact = Contact(
                 name = name,
                 email = email,
-                avatarColor = avatarColor,
                 phoneNumbers = phoneNumbers
             )
             if (syncRepository != null) {

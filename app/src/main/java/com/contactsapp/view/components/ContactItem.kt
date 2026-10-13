@@ -86,6 +86,14 @@ fun ContactItem(
                                 modifier = Modifier.size(15.dp)
                             )
                         }
+                        com.contactsapp.model.SyncStatus.PENDING_DELETE -> {
+                            Icon(
+                                imageVector = Icons.Default.Refresh,
+                                contentDescription = "Đang chờ xóa",
+                                tint = androidx.compose.ui.graphics.Color(0xFFEF4444),
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
                         com.contactsapp.model.SyncStatus.LOCAL_ONLY -> {
                             Icon(
                                 imageVector = Icons.Default.Person,

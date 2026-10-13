@@ -34,6 +34,9 @@ class ContactSyncRepositoryImpl(
     private val syncMutex = Mutex()
     private var contentObserver: ContactsContentObserver? = null
 
+    @Volatile
+    private var lastSelfWriteTime: Long = 0L
+
     override suspend fun syncAll(): SyncResult = withContext(ioDispatcher) {
         if (!systemContactDataSource.hasPermissions()) {
             return@withContext SyncResult.PermissionRequired
@@ -49,21 +52,32 @@ class ContactSyncRepositoryImpl(
                 var updatedCount = 0
                 var deletedCount = 0
 
-                // Đọc dữ liệu từ cả 2 nguồn
-                val systemContacts = systemContactDataSource.readAllSystemContacts()
+                // Đọc dữ liệu từ Room trước để xử lý các liên hệ đang chờ xóa (PENDING_DELETE)
                 val roomContacts = contactRepository.getAllContactsSync()
+                val pendingDeletes = roomContacts.filter { it.syncStatus == SyncStatus.PENDING_DELETE }
+                for (pending in pendingDeletes) {
+                    if (pending.systemContactId != null || pending.systemRawContactId != null) {
+                        systemContactDataSource.deleteSystemContact(pending.systemContactId, pending.systemRawContactId)
+                    }
+                    contactRepository.deleteContact(pending.id)
+                    deletedCount++
+                }
+
+                // Sau khi đã xóa trên hệ thống, đọc lại danh sách hệ thống và lọc Room còn hiệu lực
+                val systemContacts = systemContactDataSource.readAllSystemContacts()
+                val activeRoomContacts = roomContacts.filter { it.syncStatus != SyncStatus.PENDING_DELETE }
 
                 // Tạo map tra cứu nhanh
                 val systemContactsById = systemContacts
                     .filter { it.systemContactId != null }
                     .associateBy { it.systemContactId!! }
 
-                val roomContactsBySystemId = roomContacts
+                val roomContactsBySystemId = activeRoomContacts
                     .filter { it.systemContactId != null }
                     .associateBy { it.systemContactId!! }
 
                 // Danh sách các liên hệ trong Room chưa được gắn ID hệ thống
-                val unlinkedRoomContacts = roomContacts
+                val unlinkedRoomContacts = activeRoomContacts
                     .filter { it.systemContactId == null }
                     .toMutableList()
 
@@ -104,23 +118,18 @@ class ContactSyncRepositoryImpl(
 
                         if (unlinkedMatchIndex >= 0) {
                             val unlinkedMatch = unlinkedRoomContacts.removeAt(unlinkedMatchIndex)
-                            contactRepository.updateSystemIds(
-                                contactId = unlinkedMatch.id,
+                            val isDiff = isContentDifferent(unlinkedMatch, sysContact)
+                            val updated = unlinkedMatch.copy(
+                                name = sysContact.name,
+                                email = sysContact.email,
+                                phoneNumbers = sysContact.phoneNumbers,
                                 systemContactId = sysId,
                                 systemRawContactId = sysContact.systemRawContactId,
-                                syncStatus = SyncStatus.SYNCED.name
+                                syncStatus = SyncStatus.SYNCED,
+                                lastModified = System.currentTimeMillis()
                             )
-                            if (isContentDifferent(unlinkedMatch, sysContact)) {
-                                contactRepository.updateContact(
-                                    unlinkedMatch.copy(
-                                        name = sysContact.name,
-                                        email = sysContact.email,
-                                        phoneNumbers = sysContact.phoneNumbers,
-                                        systemContactId = sysId,
-                                        systemRawContactId = sysContact.systemRawContactId,
-                                        syncStatus = SyncStatus.SYNCED
-                                    )
-                                )
+                            contactRepository.updateContact(updated)
+                            if (isDiff) {
                                 updatedCount++
                             }
                         } else {
@@ -151,16 +160,30 @@ class ContactSyncRepositoryImpl(
                     }
                 }
 
-                // Phát hiện liên hệ đã bị xóa trên Hệ thống -> Xóa khỏi Room
+                // Phát hiện liên hệ đã bị xóa trên Hệ thống -> Xóa khỏi Room hoặc re-export nếu PENDING_UPDATE
                 for (roomContact in roomContactsBySystemId.values) {
                     val sysId = roomContact.systemContactId ?: continue
                     if (!systemContactsById.containsKey(sysId)) {
-                        contactRepository.deleteContact(roomContact.id)
-                        deletedCount++
+                        if (roomContact.syncStatus == SyncStatus.PENDING_UPDATE) {
+                            val ids = systemContactDataSource.insertSystemContact(roomContact)
+                            if (ids != null) {
+                                contactRepository.updateSystemIds(
+                                    contactId = roomContact.id,
+                                    systemContactId = ids.first,
+                                    systemRawContactId = ids.second,
+                                    syncStatus = SyncStatus.SYNCED.name
+                                )
+                                exportedCount++
+                            }
+                        } else {
+                            contactRepository.deleteContact(roomContact.id)
+                            deletedCount++
+                        }
                     }
                 }
 
                 val now = System.currentTimeMillis()
+                lastSelfWriteTime = now
                 _lastSyncTime.value = now
                 SyncResult.Success(
                     importedCount = importedCount,
@@ -178,87 +201,101 @@ class ContactSyncRepositoryImpl(
     }
 
     override suspend fun syncInsertToSystem(contact: Contact): Contact = withContext(ioDispatcher) {
-        if (!systemContactDataSource.hasPermissions()) {
-            val localContact = contact.copy(syncStatus = SyncStatus.LOCAL_ONLY)
-            val newId = contactRepository.insertContact(localContact)
-            return@withContext localContact.copy(id = newId)
-        }
-
-        contentObserver?.isSuppressed = true
-        try {
-            val ids = systemContactDataSource.insertSystemContact(contact)
-            val toSave = if (ids != null) {
-                contact.copy(
-                    systemContactId = ids.first,
-                    systemRawContactId = ids.second,
-                    syncStatus = SyncStatus.SYNCED
-                )
-            } else {
-                contact.copy(syncStatus = SyncStatus.PENDING_INSERT)
+        syncMutex.withLock {
+            if (!systemContactDataSource.hasPermissions()) {
+                val localContact = contact.copy(syncStatus = SyncStatus.LOCAL_ONLY)
+                val newId = contactRepository.insertContact(localContact)
+                return@withLock localContact.copy(id = newId)
             }
-            val newId = contactRepository.insertContact(toSave)
-            toSave.copy(id = newId)
-        } finally {
-            contentObserver?.isSuppressed = false
+
+            contentObserver?.isSuppressed = true
+            try {
+                val ids = systemContactDataSource.insertSystemContact(contact)
+                val toSave = if (ids != null) {
+                    lastSelfWriteTime = System.currentTimeMillis()
+                    contact.copy(
+                        systemContactId = ids.first,
+                        systemRawContactId = ids.second,
+                        syncStatus = SyncStatus.SYNCED
+                    )
+                } else {
+                    contact.copy(syncStatus = SyncStatus.PENDING_INSERT)
+                }
+                val newId = contactRepository.insertContact(toSave)
+                toSave.copy(id = newId)
+            } finally {
+                contentObserver?.isSuppressed = false
+            }
         }
     }
 
     override suspend fun syncUpdateToSystem(contact: Contact): Boolean = withContext(ioDispatcher) {
-        contactRepository.updateContact(contact)
+        syncMutex.withLock {
+            contactRepository.updateContact(contact)
 
-        if (!systemContactDataSource.hasPermissions()) {
-            contactRepository.updateSyncStatus(contact.id, SyncStatus.PENDING_UPDATE.name)
-            return@withContext false
-        }
+            if (!systemContactDataSource.hasPermissions()) {
+                contactRepository.updateSyncStatus(contact.id, SyncStatus.PENDING_UPDATE.name)
+                return@withLock false
+            }
 
-        if (contact.systemContactId == null && contact.systemRawContactId == null) {
-            contentObserver?.isSuppressed = true
-            return@withContext try {
-                val ids = systemContactDataSource.insertSystemContact(contact)
-                if (ids != null) {
-                    contactRepository.updateSystemIds(
-                        contact.id,
-                        ids.first,
-                        ids.second,
-                        SyncStatus.SYNCED.name
-                    )
-                    true
-                } else {
-                    false
+            if (contact.systemContactId == null && contact.systemRawContactId == null) {
+                contentObserver?.isSuppressed = true
+                return@withLock try {
+                    val ids = systemContactDataSource.insertSystemContact(contact)
+                    if (ids != null) {
+                        lastSelfWriteTime = System.currentTimeMillis()
+                        contactRepository.updateSystemIds(
+                            contact.id,
+                            ids.first,
+                            ids.second,
+                            SyncStatus.SYNCED.name
+                        )
+                        true
+                    } else {
+                        contactRepository.updateSyncStatus(contact.id, SyncStatus.PENDING_INSERT.name)
+                        false
+                    }
+                } finally {
+                    contentObserver?.isSuppressed = false
                 }
+            }
+
+            contentObserver?.isSuppressed = true
+            return@withLock try {
+                val success = systemContactDataSource.updateSystemContact(contact)
+                if (success) {
+                    lastSelfWriteTime = System.currentTimeMillis()
+                    contactRepository.updateSyncStatus(contact.id, SyncStatus.SYNCED.name)
+                } else {
+                    contactRepository.updateSyncStatus(contact.id, SyncStatus.PENDING_UPDATE.name)
+                }
+                success
             } finally {
                 contentObserver?.isSuppressed = false
             }
-        }
-
-        contentObserver?.isSuppressed = true
-        return@withContext try {
-            val success = systemContactDataSource.updateSystemContact(contact)
-            if (success) {
-                contactRepository.updateSyncStatus(contact.id, SyncStatus.SYNCED.name)
-            } else {
-                contactRepository.updateSyncStatus(contact.id, SyncStatus.PENDING_UPDATE.name)
-            }
-            success
-        } finally {
-            contentObserver?.isSuppressed = false
         }
     }
 
     override suspend fun syncDeleteToSystem(contact: Contact): Boolean = withContext(ioDispatcher) {
-        contactRepository.deleteContact(contact.id)
+        syncMutex.withLock {
+            if (!systemContactDataSource.hasPermissions()) {
+                contactRepository.updateSyncStatus(contact.id, SyncStatus.PENDING_DELETE.name)
+                return@withLock false
+            }
 
-        if (!systemContactDataSource.hasPermissions()) return@withContext false
-
-        if (contact.systemContactId != null || contact.systemRawContactId != null) {
             contentObserver?.isSuppressed = true
-            return@withContext try {
-                systemContactDataSource.deleteSystemContact(contact.systemContactId, contact.systemRawContactId)
+            try {
+                var deleted = true
+                if (contact.systemContactId != null || contact.systemRawContactId != null) {
+                    lastSelfWriteTime = System.currentTimeMillis()
+                    deleted = systemContactDataSource.deleteSystemContact(contact.systemContactId, contact.systemRawContactId)
+                }
+                contactRepository.deleteContact(contact.id)
+                deleted
             } finally {
                 contentObserver?.isSuppressed = false
             }
         }
-        return@withContext true
     }
 
     override fun startObservingSystemContacts() {
@@ -268,7 +305,11 @@ class ContactSyncRepositoryImpl(
             scope = appScope,
             debounceDelayMs = 1500L,
             onContactsChanged = {
-                if (systemContactDataSource.hasPermissions()) {
+                val now = System.currentTimeMillis()
+                if (now - lastSelfWriteTime < 2500L) {
+                    return@ContactsContentObserver
+                }
+                if (systemContactDataSource.hasPermissions() && !syncMutex.isLocked) {
                     syncAll()
                 }
             }
