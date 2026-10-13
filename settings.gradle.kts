@@ -22,5 +22,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Contacts-App"
+rootProject.name = "DialMate"
 include(":app")
