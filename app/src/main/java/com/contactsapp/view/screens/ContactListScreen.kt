@@ -60,6 +60,7 @@ fun ContactListScreen(
         val writeGranted = permissions[android.Manifest.permission.WRITE_CONTACTS] ?: false
         if (readGranted && writeGranted) {
             Toast.makeText(context, "Đã cấp quyền danh bạ hệ thống", Toast.LENGTH_SHORT).show()
+            viewModel.startObservingSystemContacts()
             viewModel.syncContacts()
         } else {
             Toast.makeText(context, "Cần cấp quyền danh bạ để đồng bộ với máy", Toast.LENGTH_LONG).show()
@@ -90,6 +91,7 @@ fun ContactListScreen(
                             onClick = {
                                 if (!isSyncing) {
                                     if (PermissionUtils.hasContactsPermissions(context)) {
+                                        viewModel.startObservingSystemContacts()
                                         viewModel.syncContacts()
                                     } else {
                                         permissionLauncher.launch(PermissionUtils.CONTACTS_PERMISSIONS)

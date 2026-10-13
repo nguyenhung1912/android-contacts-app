@@ -53,22 +53,37 @@ fun ContactFormScreen(
     onSaveSuccess: () -> Unit
 ) {
     val isEditing = contactId != null
-    val existingContact = contactId?.let { viewModel.getContactById(it) }
+    var existingContact by remember(contactId) { mutableStateOf<Contact?>(null) }
 
-    var name by remember { mutableStateOf(existingContact?.name ?: "") }
-    var email by remember { mutableStateOf(existingContact?.email ?: "") }
+    var name by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
     var errorMessage by remember { mutableStateOf("") }
 
     // Quản lý danh sách động các số điện thoại
-    val phoneList = remember {
-        mutableStateListOf<PhoneDraft>().apply {
-            if (existingContact != null && existingContact.phoneNumbers.isNotEmpty()) {
-                addAll(existingContact.phoneNumbers.map {
-                    PhoneDraft(id = it.id, number = it.number, label = it.label, isPrimary = it.isPrimary)
-                })
-            } else {
-                add(PhoneDraft(number = "", label = "Di động", isPrimary = true))
+    val phoneList = remember { mutableStateListOf<PhoneDraft>() }
+    var isInitialized by remember(contactId) { mutableStateOf(false) }
+
+    LaunchedEffect(contactId) {
+        if (contactId != null) {
+            val contact = viewModel.getContactByIdSync(contactId)
+                ?: viewModel.getContactById(contactId)
+            existingContact = contact
+            if (contact != null && !isInitialized) {
+                name = contact.name
+                email = contact.email ?: ""
+                phoneList.clear()
+                if (contact.phoneNumbers.isNotEmpty()) {
+                    phoneList.addAll(contact.phoneNumbers.map {
+                        PhoneDraft(id = it.id, number = it.number, label = it.label, isPrimary = it.isPrimary)
+                    })
+                } else {
+                    phoneList.add(PhoneDraft(number = "", label = "Di động", isPrimary = true))
+                }
+                isInitialized = true
             }
+        } else if (!isInitialized) {
+            phoneList.add(PhoneDraft(number = "", label = "Di động", isPrimary = true))
+            isInitialized = true
         }
     }
 
@@ -95,11 +110,10 @@ fun ContactFormScreen(
             }
 
             if (contactId != null) {
-                val updatedContact = Contact(
-                    id = contactId,
+                val base = existingContact ?: Contact(id = contactId, name = trimmedName)
+                val updatedContact = base.copy(
                     name = trimmedName,
                     email = email.trim().ifEmpty { null },
-                    avatarColor = existingContact?.avatarColor ?: 0xFF2563EB,
                     phoneNumbers = finalPhoneItems
                 )
                 viewModel.updateContact(updatedContact) {

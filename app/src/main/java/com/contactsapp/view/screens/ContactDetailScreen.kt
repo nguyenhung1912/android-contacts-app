@@ -58,8 +58,8 @@ fun ContactDetailScreen(
 ) {
     val context = LocalContext.current
     // Quan sát Contact từ Flow để UI tự động cập nhật khi CSDL thay đổi
-    val contact by viewModel.getContactStreamById(contactId)
-        .collectAsState(initial = viewModel.getContactById(contactId))
+    val contactFlow = remember(contactId) { viewModel.getContactStreamById(contactId) }
+    val contact by contactFlow.collectAsState(initial = viewModel.getContactById(contactId))
 
     var overflowMenuExpanded by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
@@ -135,7 +135,11 @@ fun ContactDetailScreen(
                                                 type = "text/plain"
                                             }
                                             val shareIntent = Intent.createChooser(sendIntent, "Chia sẻ liên hệ")
-                                            context.startActivity(shareIntent)
+                                            try {
+                                                context.startActivity(shareIntent)
+                                            } catch (_: Exception) {
+                                                Toast.makeText(context, "Không thể mở ứng dụng chia sẻ", Toast.LENGTH_SHORT).show()
+                                            }
                                         },
                                         leadingIcon = {
                                             Icon(

@@ -184,8 +184,16 @@ class ContactViewModel(
             ?: contacts.value.find { it.id == id }
     }
 
+    suspend fun getContactByIdSync(id: Long): Contact? {
+        return repository.getContactByIdSync(id)
+    }
+
     fun getContactStreamById(id: Long): Flow<Contact?> {
         return repository.getContactById(id)
+    }
+
+    fun startObservingSystemContacts() {
+        syncRepository?.startObservingSystemContacts()
     }
 }
 

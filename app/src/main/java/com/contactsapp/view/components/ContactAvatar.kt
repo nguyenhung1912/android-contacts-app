@@ -15,8 +15,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlin.math.abs
-
 val SimpleAvatarBrushes = listOf(
     Brush.verticalGradient(listOf(Color(0xFF4A8BF5), Color(0xFF2563EB))),
     Brush.verticalGradient(listOf(Color(0xFF38BDF8), Color(0xFF0284C7))),
@@ -44,7 +42,7 @@ fun ContactAvatar(
         }
     } else "?"
 
-    val colorIndex = abs(name.hashCode()) % SimpleAvatarBrushes.size
+    val colorIndex = Math.floorMod(name.hashCode(), SimpleAvatarBrushes.size)
     val avatarBrush = SimpleAvatarBrushes[colorIndex]
 
     Box(
