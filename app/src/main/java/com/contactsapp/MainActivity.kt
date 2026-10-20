@@ -5,8 +5,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.lifecycle.lifecycleScope
 import com.contactsapp.ui.theme.ContactsAppTheme
-import com.contactsapp.view.navigation.UserNavGraph
+import com.contactsapp.util.PermissionUtils
+import com.contactsapp.view.screens.MainAppScreen
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -23,7 +27,18 @@ class MainActivity : ComponentActivity() {
         )
         setContent {
             ContactsAppTheme {
-                UserNavGraph()
+                MainAppScreen()
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val app = application as? ContactsApplication ?: return
+        if (PermissionUtils.hasContactsPermissions(this)) {
+            app.syncRepository.startObservingSystemContacts()
+            lifecycleScope.launch(Dispatchers.IO) {
+                app.syncRepository.syncAll()
             }
         }
     }
