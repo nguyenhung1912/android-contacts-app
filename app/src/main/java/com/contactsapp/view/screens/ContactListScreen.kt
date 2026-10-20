@@ -59,6 +59,15 @@ fun ContactListScreen(
         }
     }
 
+    LaunchedEffect(Unit) {
+        if (PermissionUtils.hasContactsPermissions(context)) {
+            viewModel.startObservingSystemContacts()
+            viewModel.syncContacts()
+        } else {
+            permissionLauncher.launch(PermissionUtils.CONTACTS_PERMISSIONS)
+        }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()

@@ -293,30 +293,44 @@ class ContactSyncRepositoryImpl(
     }
 
     override fun startObservingSystemContacts() {
-        if (contentObserver != null || context == null) return
+        if (context == null || !systemContactDataSource.hasPermissions()) return
+        if (contentObserver != null) return
 
         val observer = ContactsContentObserver(
             scope = appScope,
-            debounceDelayMs = 1500L,
+            debounceDelayMs = 1000L,
             onContactsChanged = {
                 val now = System.currentTimeMillis()
                 if (now - lastSelfWriteTime < 2500L) {
                     return@ContactsContentObserver
                 }
-                if (systemContactDataSource.hasPermissions() && !syncMutex.isLocked) {
+                if (systemContactDataSource.hasPermissions()) {
                     syncAll()
                 }
             }
         )
-        contentObserver = observer
-        try {
-            context.contentResolver.registerContentObserver(
-                ContactsContract.Contacts.CONTENT_URI,
-                true,
-                observer
-            )
-        } catch (_: Exception) {
-            // Không làm gián đoạn khi chạy trong môi trường không hỗ trợ ContentResolver
+
+        var registeredAny = false
+        val urisToObserve = listOf(
+            ContactsContract.Contacts.CONTENT_URI,
+            ContactsContract.RawContacts.CONTENT_URI,
+            ContactsContract.Data.CONTENT_URI
+        )
+        for (uri in urisToObserve) {
+            try {
+                context.contentResolver.registerContentObserver(
+                    uri,
+                    true,
+                    observer
+                )
+                registeredAny = true
+            } catch (_: Exception) {
+                // Bỏ qua nếu môi trường test hoặc không hỗ trợ URI cụ thể
+            }
+        }
+
+        if (registeredAny) {
+            contentObserver = observer
         }
     }
 }

@@ -6,7 +6,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.contactsapp.ui.theme.ContactsAppTheme
-import com.contactsapp.view.navigation.ContactNavGraph
+import com.contactsapp.view.navigation.UserNavGraph
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -23,7 +23,7 @@ class MainActivity : ComponentActivity() {
         )
         setContent {
             ContactsAppTheme {
-                ContactNavGraph()
+                UserNavGraph()
             }
         }
     }

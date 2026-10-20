@@ -34,8 +34,8 @@ object ContactMatcher {
         if (e1 != e2) return true
         if (c1.phoneNumbers.size != c2.phoneNumbers.size) return true
 
-        val p1 = c1.phoneNumbers.map { cleanPhone(it.number) to it.label.trim() }.toSet()
-        val p2 = c2.phoneNumbers.map { cleanPhone(it.number) to it.label.trim() }.toSet()
+        val p1 = c1.phoneNumbers.map { Triple(cleanPhone(it.number), it.label.trim(), it.isPrimary) }.toSet()
+        val p2 = c2.phoneNumbers.map { Triple(cleanPhone(it.number), it.label.trim(), it.isPrimary) }.toSet()
         return p1 != p2
     }
 }
